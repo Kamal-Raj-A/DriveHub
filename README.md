@@ -2,7 +2,7 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 4 catalog and fleet management · 11 December 2026.** Explore published cars and preview dates. Approved vendors manage fleet listings and administrators review submissions. The progress tracker records local verification.
+**Phase 5 rental reservations · 11 December 2026.** Customers can reserve approved cars, see their payment deadline, inspect history and cancel an unpaid hold. Vendors and administrators can monitor reservations. Payment integration is planned for Phase 6.
 
 ## The intended customer journey
 
@@ -42,6 +42,15 @@ One backend deployment gives a booking, its inventory claims and its payment dec
 4. In My Fleet, block dates for that car. The return date is exclusive. Repeat the preview after unblocking to see the change.
 
 Use local development accounts and a disposable database for the demo.
+
+## Try a rental reservation
+
+1. Publish a car using the catalog steps above. Sign in with a customer account. On **Explore Cars**, open the listing, choose future pickup and return dates and select **Check dates**. Pickup is midnight in Kolkata and must allow the full 15-minute payment window.
+2. Select **Reserve car** to hold the quoted dates. The details screen shows the agreed rate, total and countdown. Open **My Bookings** to return to it.
+3. In a second customer session, check the same dates. For a conflict demonstration, preview in both sessions before the first customer reserves. The second submission returns an availability conflict.
+4. Cancel the unpaid booking or let its deadline pass, then recheck availability. Use **Fleet bookings** as the vendor or **Platform bookings** as the admin to inspect its history.
+
+The [booking test report](docs/BOOKING_TEST_REPORT.md) includes the reproducible contention test and database assertions.
 
 ## Sign in and test the three roles
 

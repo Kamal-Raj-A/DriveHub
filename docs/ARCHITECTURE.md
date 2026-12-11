@@ -63,6 +63,14 @@ stateDiagram-v2
 
 An expiry/completion job scans indexed candidates about once a minute. Read candidate IDs without holding locks, then process each under the resource-first protocol. Recheck the state and DB clock. Change the state, release exactly that booking's claims and write its notification in one commit. Cancellation uses the same protocol. A paid cancellation also opens a refund case in that commit. At exact expiry, an attempted cancellation or capture materializes EXPIRED. Return the decision after the transaction commits so a mapped HTTP conflict cannot roll back cleanup. Availability reads ignore overdue holds. On restart the worker scans overdue candidates again.
 
+### Phase 5 implementation
+
+`RentalReservations` runs each attempt in a fresh READ COMMITTED transaction. It looks up the request key before and again after locking the car. A lookup after a duplicate booking insert runs outside the rolled-back transaction. JDBC projections return agreed vehicle and pickup labels, price and dates. The worker and vendor block path use the same rental lifecycle service. The injected UTC clock reads MySQL on the transaction connection. A guarded state change writes its customer notification in the same commit.
+
+Redis distributed locking is deferred. All writers already serialize on one indexed car row, and the database constraint protects every day even during a Redis outage. A second lock would add acquisition latency and lease failure modes. The booking test report records the measured behavior with Redis unreachable.
+
+Phase 6 can call `RentalLifecycle.lockForCapture` inside its payment transaction after verifying an event. It acquires the car and booking locks, settles overdue states, then returns the deadline, stored amount, currency, state and claim integrity. The caller must recheck the deadline when applying the capture and commit the payment effect and booking transition together.
+
 ## Checkout across the provider boundary
 
 1. Lock the resource and booking, authorize the owner and recheck the deadline. Insert one local order intent with a unique booking ID, stable receipt and expected amount/currency. Commit. Only the request that inserted the intent makes the outbound create-order call. Concurrent callers can poll.

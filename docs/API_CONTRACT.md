@@ -1,6 +1,6 @@
 # Planned REST contract
 
-Base path `/api/v1`. Health, identity, vendor onboarding and the car catalog are implemented. Booking, service, payment and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Service bookings, payments and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
 
 Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
 
@@ -40,7 +40,22 @@ Deactivate a listing with `DELETE /vendor/cars/{id}` or `DELETE /admin/cars/{id}
 
 Date ranges require both endpoints, use an exclusive return date and cover 1–30 days. Public previews return a current quote for an available range. A vendor block conflicts atomically with any existing car-day claim. Unblocking removes only vendor blocks. Redis caches public filter options for 60 seconds with invalidation after listing changes. Search and date quotes read MySQL directly.
 
+## Implemented rental reservations
+
+All paths below use the existing JWT and live role checks. The customer paths require CUSTOMER, the vendor paths require an approved VENDOR and the admin paths require ADMIN. An inaccessible booking ID returns 404.
+
+| Method and path | Request and response |
+| --- | --- |
+| `POST /me/bookings/rentals` | Supply `Idempotency-Key` and `{carId,startDate,endDate}`. Returns 201 on creation, 200 for the same normalized request. The key is 1–64 visible ASCII characters without spaces. |
+| `GET /me/bookings`, `GET /vendor/bookings`, `GET /admin/bookings` | Scope is the customer, owned vehicles or platform respectively. Optional `status`, inclusive pickup `from`, exclusive pickup `to`, zero-based `page`, and `size` (1–100, default 20). Newest first. Returns `{items,page,size,totalElements}`. |
+| `GET /me/bookings/{id}`, `GET /vendor/bookings/{id}`, `GET /admin/bookings/{id}` | Snapshot DTO shown below, including vehicle and pickup labels. Overdue PENDING records read as EXPIRED while awaiting cleanup. |
+| `PUT /me/bookings/{id}/cancellation` | Empty body. Returns the CANCELLED booking on cancellation or replay. An expired hold returns 409 HOLD_EXPIRED and other ineligible states return 409 INVALID_STATE. |
+
+The availability preview also returns `unitPriceMinor` and `quantity` for the price breakdown. Creation prices the rental under the car lock. Limits are 1–30 days, an exclusive return date and pickup at least 15 minutes after the MySQL decision time. A conflicting date returns 409 RESOURCE_UNAVAILABLE. Changing the request under an existing key returns 409 IDEMPOTENCY_KEY_REUSED. Persistent lock contention returns 503 INVENTORY_BUSY with a Retry-After header. Retry a transient failure using the same key.
+
 ## Customer bookings, checkout and reviews
+
+The following table includes later-phase contract targets. Payment progress, service holds and paid cancellation are planned for subsequent phases.
 
 | Method and path | Input | Success and business outcomes |
 | --- | --- | --- |
@@ -78,7 +93,8 @@ A new hold at a daily rate of ₹1,500 returns `201`. The customer pays for two 
   "currency": "INR",
   "createdAt": "2027-03-01T09:00:00Z",
   "expiresAt": "2027-03-01T09:15:00Z",
-  "paymentStatus": "NOT_STARTED",
+  "vehicle": "Honda City",
+  "pickup": "Central station, Pune",
   "canCancel": true
 }
 ```

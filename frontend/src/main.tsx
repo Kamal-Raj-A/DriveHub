@@ -9,8 +9,10 @@ import { AuthPage } from '@/features/auth/AuthPage'
 import { Dashboard, Protected, Unauthorized } from '@/features/auth/AccountPages'
 import { Explore, CarDetails } from '@/features/catalog/CatalogPages'
 import { Listings, EditCar, FleetCalendar } from '@/features/catalog/Management'
+import { BookingList, BookingDetails } from '@/features/booking/BookingPages'
 import './index.css'
 
+const bookingRoles = { me: 'CUSTOMER', vendor: 'VENDOR', admin: 'ADMIN' } as const
 const queryClient = new QueryClient()
 const container = document.getElementById('root')
 if (!container) throw new Error('Missing application root')
@@ -31,6 +33,10 @@ createRoot(container).render(
               <Route path="vendor/fleet/:id/availability" element={<FleetCalendar />} />
             </Route>
             <Route element={<Protected role="ADMIN" />}><Route path="admin/cars" element={<Listings admin />} /></Route>
+            {(['me','vendor','admin'] as const).map(area=><Route key={area} element={<Protected role={bookingRoles[area]} />}>
+              <Route path={area+'/bookings'} element={<BookingList area={area}/>}/>
+              <Route path={area+'/bookings/:id'} element={<BookingDetails area={area}/>}/>
+            </Route>)}
             <Route path="login" element={<AuthPage key="login" mode="login" />} />
             <Route path="register" element={<AuthPage key="customer" mode="customer" />} />
             <Route path="register/vendor" element={<AuthPage key="vendor" mode="vendor" />} />

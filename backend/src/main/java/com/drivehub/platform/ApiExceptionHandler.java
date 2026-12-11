@@ -31,6 +31,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(ex, problem, headers, status, request);
     }
 
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> busy() {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Inventory is busy. Retry shortly.");
+        problem.setProperty("code", "INVENTORY_BUSY");
+        problem.setProperty("requestId", UUID.randomUUID().toString());
+        return org.springframework.http.ResponseEntity.status(503).header("Retry-After","1").body(problem);
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpectedFailure(Exception error) {
         String requestId = UUID.randomUUID().toString();

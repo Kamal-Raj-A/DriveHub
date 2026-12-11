@@ -18,6 +18,9 @@ export function AppLayout() {
             {user ? <>
               {user.roles.includes('VENDOR') && <Link to="/vendor/fleet">My Fleet</Link>}
               {user.roles.includes('ADMIN') && <Link to="/admin/cars">Car listings</Link>}
+              {user.roles.includes('CUSTOMER') && <Link to="/me/bookings">My Bookings</Link>}
+              {user.roles.includes('VENDOR') && <Link to="/vendor/bookings">Fleet bookings</Link>}
+              {user.roles.includes('ADMIN') && <Link to="/admin/bookings">Platform bookings</Link>}
               <Link to={home(user)}>My account</Link>
               {user.roles.includes('CUSTOMER') && <Link to="/customer">Customer</Link>}
               <Link to="/" onClick={logout}>Sign out</Link>

@@ -1,10 +1,11 @@
+import { ErrorText, Pagination } from '@/components/QueryFeedback'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { request } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/context'
 import { Button } from '@/components/ui/button'
-import { Dates, ErrorText, Image, Loading, Pagination, Select } from './CatalogPages'
+import { Dates, Image, Loading, Select } from './CatalogPages'
 import { field, panel, link, range, money, types, fuels, transmissions, type Listing, type Page, type Day } from './model'
 
 export function Listings({admin=false}: {admin?:boolean}) {

@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { Button } from '@/components/ui/button'
+import { ApiError, request } from '@/features/auth/api'
+import { useAuth } from '@/features/auth/context'
+import { ErrorText, Pagination } from '@/components/QueryFeedback'
+import { field, money, panel, type Page, type Preview } from '@/features/catalog/model'
+
+const states = ['PENDING','CONFIRMED','CANCELLED','EXPIRED','COMPLETED']
+type Area = 'me' | 'vendor' | 'admin'
+type Booking = {
+  id: string; carId: string; vehicle: string; pickup: string; status: string; startDate: string; endDate: string
+  unitPriceMinor: number; quantity: number; totalMinor: number; expiresAt: string; canCancel: boolean
+}
+const heading = 'text-3xl font-semibold tracking-tight text-slate-950'
+const path = (area: Area) => '/' + area + '/bookings'
+const title = { me: 'My Bookings', vendor: 'Fleet bookings', admin: 'Platform bookings' }
+async function refreshInventory(cache: QueryClient) {
+  await Promise.all(['bookings','cars','availability','calendar'].map(key => cache.invalidateQueries({queryKey:[key]})))
+}
+
+export function Reserve({id, dates, preview}: {id:string; dates:string; preview: Preview}) {
+  const {user,token} = useAuth()
+  const navigate = useNavigate()
+  const cache = useQueryClient()
+  const range = new URLSearchParams(dates)
+  const startDate = range.get('startDate')!
+  const endDate = range.get('endDate')!
+  const storageKey = ['drivehub-rental', user?.id, id, dates].join('/')
+  const reserve = useMutation({
+    mutationFn: async () => {
+      const key = sessionStorage.getItem(storageKey) ?? crypto.randomUUID()
+      sessionStorage.setItem(storageKey,key)
+      return request<Booking>('/me/bookings/rentals','POST',{carId:id,startDate,endDate},token,{'Idempotency-Key':key})
+    },
+    onSuccess: async booking => {
+      sessionStorage.removeItem(storageKey)
+      navigate('/me/bookings/'+booking.id)
+      await refreshInventory(cache)
+    },
+    onError: async error => {
+      if (error instanceof ApiError && error.status === 409) {
+        sessionStorage.removeItem(storageKey)
+        await refreshInventory(cache)
+      }
+    }
+  })
+  return <section className="grid gap-3">
+    {preview.available && <>
+      <p>{startDate} to {endDate} · {preview.quantity} day(s) × {money((preview.unitPriceMinor??0)/100)} per day</p>
+      {user?.roles.includes('CUSTOMER') ? <Button type="button" className="w-fit bg-blue-700" disabled={reserve.isPending}
+        onClick={()=>reserve.mutate()}>{reserve.isPending ? 'Reserving…' : 'Reserve car'}</Button>
+        : !user && <Link className="text-blue-800 underline" to="/login">Sign in to reserve</Link>}
+    </>}
+    {reserve.error && <ErrorText error={reserve.error}/>}
+  </section>
+}
+
+export function BookingList({area}: {area:Area}) {
+  const {user,token}=useAuth()
+  const [params,setParams]=useSearchParams()
+  const query=params.toString()
+  const bookings=useQuery({queryKey:['bookings',user?.id,area,query],
+    queryFn:()=>request<Page<Booking>>(path(area)+'?'+query,'GET',undefined,token)})
+  function filter(name:string,value:string) {
+    const next=new URLSearchParams(params)
+    if (value) next.set(name,value)
+    else next.delete(name)
+    if(name!=='page') next.delete('page')
+    setParams(next)
+  }
+  return <section className="grid gap-5">
+    <h1 className={heading}>{title[area]}</h1>
+    <div className={panel+' grid gap-4 sm:grid-cols-3'}>
+      <label>Status<select aria-label="Status" className={field} value={params.get('status')||''} onChange={e=>filter('status',e.target.value)}>
+        <option value="">All statuses</option>{states.map(state=><option key={state}>{state}</option>)}</select></label>
+      {area==='admin' && [['from','Pickup from'],['to','Pickup before']].map(([key,label])=><label key={key}>{label}
+        <input className={field} type="date" value={params.get(key)||''} onChange={e=>filter(key,e.target.value)}/></label>)}
+    </div>
+    {bookings.isPending && <p role="status">Loading bookings…</p>}
+    {bookings.error && <ErrorText error={bookings.error}/>}
+    {bookings.data && <>
+      {bookings.data.items.length===0 && <p className={panel}>No bookings match this view.</p>}
+      {bookings.data.items.map(item=><Link key={item.id} to={path(area)+'/'+item.id}
+        className={panel+' flex flex-wrap items-center justify-between gap-4 hover:border-blue-600'}>
+        <div><h2 className="text-xl font-semibold">{item.vehicle}</h2><p>{item.startDate} to {item.endDate}</p></div>
+        <div><p className="font-semibold text-blue-800">{item.status}</p><p>{money(item.totalMinor/100)}</p></div>
+      </Link>)}
+      <Pagination page={bookings.data.page} size={bookings.data.size} total={bookings.data.totalElements} go={p=>filter('page',String(p))}/>
+    </>}
+  </section>
+}
+
+function Countdown({deadline}: {deadline:string}) {
+  const [now,setNow]=useState(Date.now)
+  useEffect(()=>{const interval=window.setInterval(()=>setNow(Date.now()),1000);return ()=>window.clearInterval(interval)},[])
+  const seconds=Math.max(0,Math.ceil((Date.parse(deadline)-now)/1000))
+  return <p>Payment window remaining <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong></p>
+}
+
+export function BookingDetails({area}: {area:Area}) {
+  const {id}=useParams()
+  const {user,token}=useAuth()
+  const cache=useQueryClient()
+  const url=path(area)+'/'+id
+  const key=['bookings',user?.id,area,'detail',id]
+  const detail=useQuery({queryKey:key,queryFn:()=>request<Booking>(url,'GET',undefined,token),
+    refetchInterval:query=>query.state.data?.status==='PENDING' ? 5000 : false})
+  const cancel=useMutation({mutationFn:()=>request<Booking>(url+'/cancellation','PUT',undefined,token),
+    onSuccess:data=>cache.setQueryData(key,data),onSettled:()=>refreshInventory(cache)})
+  const b=detail.data
+  return <article className="grid gap-4">
+    <Link to={path(area)} className="text-blue-800 underline">{title[area]}</Link>
+    {detail.isPending && <p role="status">Loading reservation…</p>}
+    {detail.error && <ErrorText error={detail.error}/>}
+    {b && <section className={panel+' grid gap-4'}>
+      <p className="font-semibold text-blue-800">Reservation #{b.id} · {b.status}</p>
+      <h1 className={heading}>{b.vehicle}</h1><p>Pickup at {b.pickup}</p>
+      <p>{b.startDate} to {b.endDate} · Return date excluded</p>
+      <div className="border-y border-slate-200 py-4"><p>{b.quantity} day(s) × {money(b.unitPriceMinor/100)}</p>
+        <p className="text-xl font-semibold">Total {money(b.totalMinor/100)}</p></div>
+      {b.status==='PENDING' && <div className="rounded-xl bg-blue-50 p-4"><Countdown deadline={b.expiresAt}/>
+        <p>Razorpay checkout arrives in Phase 6. Unpaid holds expire automatically.</p></div>}
+      {area==='me' && b.canCancel && <Button className="w-fit" variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>
+        {cancel.isPending?'Cancelling…':'Cancel unpaid booking'}</Button>}
+      {cancel.error && <ErrorText error={cancel.error}/>}
+    </section>}
+  </article>
+}

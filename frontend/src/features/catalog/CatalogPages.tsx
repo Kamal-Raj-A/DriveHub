@@ -1,7 +1,9 @@
+import { ErrorText, Pagination } from '@/components/QueryFeedback'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { CarFront } from 'lucide-react'
+import { Reserve } from '@/features/booking/BookingPages'
 import { Button } from '@/components/ui/button'
 import { request } from '@/features/auth/api'
 import { field, panel, money, types, fuels, transmissions, range, type Car, type Page, type Preview } from './model'
@@ -10,9 +12,6 @@ export function Loading() {
   return <div role="status" aria-label="Loading listings" className="grid gap-4 sm:grid-cols-3">
     {[0,1,2].map(i=><div key={i} aria-hidden="true" className="h-48 animate-pulse rounded-2xl bg-slate-200" />)}
   </div>
-}
-export function ErrorText({error}: {error: Error}) {
-  return <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error.message}</p>
 }
 export function Image({car}: {car: Car}) {
   const [broken,setBroken]=useState(false)
@@ -33,13 +32,6 @@ export function Select({name,label,values,initial='',required=false}: {name:stri
 export function Dates({start='',end=''}: {start?:string;end?:string}) {
   return <><label className="grid gap-1 text-sm">Pickup date<input className={field} type="date" name="startDate" defaultValue={start} /></label>
     <label className="grid gap-1 text-sm">Return date<input className={field} type="date" name="endDate" defaultValue={end} /></label></>
-}
-export function Pagination({page,size,total,go}: {page:number;size:number;total:number;go:(page:number)=>void}) {
-  return <div className="flex items-center gap-3">
-    <Button variant="outline" disabled={page===0} onClick={()=>go(page-1)}>Previous</Button>
-    <span>Page {page+1}</span>
-    <Button variant="outline" disabled={(page+1)*size>=total} onClick={()=>go(page+1)}>Next</Button>
-  </div>
 }
 export function Explore() {
   const [params,setParams]=useSearchParams()
@@ -102,13 +94,14 @@ export function CarDetails() {
       <p className="mt-2">{[car.year,car.vehicleType,car.fuel,car.transmission,car.seats+' seats'].filter(Boolean).join(' · ')}</p>
       <p className="mt-3">{car.description}</p><p className="mt-3">{car.vendor} · {car.pickupLocation||car.city}</p>
       <p className="mt-4 font-semibold text-blue-800">{money(car.dailyPrice)} / day</p></section>
-    <form className={panel+' grid gap-4'} onSubmit={event=>{event.preventDefault();const next=range(new FormData(event.currentTarget));if(next===dates) void preview.refetch();else setDates(next)}}>
+    <form className={panel+' grid gap-4'} onChange={()=>setDates('')} onSubmit={event=>{event.preventDefault();const next=range(new FormData(event.currentTarget));if(next===dates) void preview.refetch();else setDates(next)}}>
       <h2 className="text-xl font-semibold">Check availability</h2>
       <div className="grid gap-3 sm:grid-cols-2"><Dates start={params.get('startDate')||''} end={params.get('endDate')||''}/></div>
       <Button type="submit" className="w-fit bg-blue-700">Check dates</Button>
       {preview.isFetching && <p role="status">Checking dates…</p>}
       {preview.error && <ErrorText error={preview.error}/>}
       {preview.data && <p role="status">{preview.data.available ? 'Available · Estimated total '+money((preview.data.quoteMinor??0)/100) : 'Unavailable for these dates.'}</p>}
+      {preview.data && dates && <Reserve key={id+dates} id={car.id} dates={dates} preview={preview.data}/>}
     </form>
   </article>
 }

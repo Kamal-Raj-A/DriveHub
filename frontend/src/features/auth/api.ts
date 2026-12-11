@@ -6,10 +6,10 @@ export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }
 const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '')
-export async function request<T>(path: string, method = 'GET', body?: object, token?: string): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: object, token?: string, headers?: Record<string,string>): Promise<T> {
   const response = await fetch(base + path, {
     method, cache: 'no-store', credentials: 'omit',
-    headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) },
+    headers: { ...headers, Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) },
     body: body && JSON.stringify(body),
   })
   if (!response.ok) {

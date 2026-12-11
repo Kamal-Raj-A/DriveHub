@@ -65,6 +65,16 @@ Local acceptance is complete. Remote CI execution is pending. The next approved 
 - Headless Chrome passed vendor onboarding and listing submission, admin approval, guest catalog visibility, mobile details, and the public availability round trip after vendor block and unblock. The disposable browser project and its volumes were removed.
 - An optional development payload is available under docs/demo. Load it through the ordinary vendor workflow. Local verification is complete, and remote CI execution is pending.
 
+## Phase 5 · Rental bookings
+
+The local Phase 4 checkpoint is `ba73351`. V3 adds rental description snapshots. The booking engine reuses the V1 idempotency and inventory keys. Customer hold/history/cancellation, vendor fleet booking views and admin monitoring use real APIs. MySQL serializes inventory writes with Redis offline.
+
+Java 21 Maven verification passed 19 tests with zero failures or skips, including the nine prior tests. The Redis-offline race produced one 201, 99 availability conflicts and three claims. The exact-deadline test materialized EXPIRED and released its claim. Clean npm installation, lint, TypeScript checking and production build succeeded.
+
+Headless Chrome passed the Phase 4 approval, listing and calendar workflow on a disposable Compose stack. Two customers then checked the same range. One reserved it, the other received 409, and the second customer successfully rebooked after cancellation. Vendor and admin status filters opened the cancelled reservation. The disposable containers and volumes were removed.
+
+The [booking verification report](BOOKING_TEST_REPORT.md) gives the repeatable 100-customer test, measured HTTP results and committed database counts.
+
 ## Development checklist
 
 ### 1 · Architecture and project foundation
@@ -83,13 +93,13 @@ Local acceptance is complete. Remote CI execution is pending. The next approved 
 
 - [x] Approve vendor and car, manage owned listings and prices, and search with filters and exclusive-end dates.
 - [x] Verify public visibility, role restrictions and conflicting date blocks.
-- [ ] Verify booked price snapshots when Phase 5 adds the booking write flow.
+- [x] Verify that changing a listed rate, vehicle model or pickup location preserves the original booking agreement.
 
 ### 5 · Concurrency-safe rental bookings
 
-- [ ] Create PENDING holds and vendor blocks through the same car-day key. Test two competing claims, an overlap in the middle of a range and two adjacent ranges on separate DB connections.
-- [ ] Verify same-key retry, changed-payload conflict, partial-insert rollback and zero stray rows.
-- [ ] Exercise exact expiry, lazy cleanup, cancellation and completion. Stop/restart the worker and rebook while overdue cleanup is pending.
+- [x] Create PENDING holds and vendor blocks through the same car-day key. Test two competing claims, an overlap in the middle of a range and two adjacent ranges on separate DB connections.
+- [x] Verify same-key retry, changed-payload conflict, partial-insert rollback and zero stray rows.
+- [x] Verify lazy and scheduled expiry, cancellation, completion and rebooking between scans. Race concurrent sweeps with cancellation and replacement.
 
 ### 6 · Razorpay payments
 

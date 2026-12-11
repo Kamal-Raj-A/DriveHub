@@ -8,7 +8,7 @@ export type Car = {
 }
 export type Listing = { car: Car; registration: string; approvalStatus: string; active: boolean; decisionReason: string | null }
 export type Page<T> = { items: T[]; page: number; size: number; totalElements: number }
-export type Preview = { available: boolean; quoteMinor: number | null }
+export type Preview = { available: boolean; quoteMinor: number | null; unitPriceMinor:number; quantity:number }
 export type Day = { date: string; status: string }
 export const money = (amount: number) => new Intl.NumberFormat('en-IN',{ style:'currency',currency:'INR',maximumFractionDigits:2 }).format(amount)
 export const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600'

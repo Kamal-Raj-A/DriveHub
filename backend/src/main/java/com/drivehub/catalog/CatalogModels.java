@@ -53,7 +53,7 @@ final class CatalogModels {
                    long dailyRateMinor, BigDecimal dailyPrice, String description, List<String> imageUrls) {}
     record Listing(CarView car, String registration, String approvalStatus, boolean active, String decisionReason) {}
     record Page<T>(List<T> items, int page, int size, long totalElements) {}
-    record Preview(String carId, LocalDate startDate, LocalDate endDate, boolean available, Long quoteMinor, String currency) {}
+    record Preview(String carId, LocalDate startDate, LocalDate endDate, boolean available, Long quoteMinor, String currency, long unitPriceMinor, long quantity) {}
     record Day(LocalDate date, String status) {}
     record Filters(List<String> cities, List<String> makes, List<String> transmissions) {}
 }

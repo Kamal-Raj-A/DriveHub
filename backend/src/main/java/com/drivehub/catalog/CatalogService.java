@@ -21,7 +21,9 @@ class CatalogService {
     private final JdbcClient jdbc;
     private final CatalogRepository cars;
     private final ApplicationEventPublisher events;
-    CatalogService(JdbcClient jdbc,CatalogRepository cars,ApplicationEventPublisher events) {
+    private final com.drivehub.booking.RentalLifecycle lifecycle;
+    CatalogService(JdbcClient jdbc,CatalogRepository cars,ApplicationEventPublisher events,com.drivehub.booking.RentalLifecycle lifecycle) {
+        this.lifecycle=lifecycle;
         this.jdbc=jdbc; this.cars=cars; this.events=events;
     }
 
@@ -39,7 +41,7 @@ class CatalogService {
                 SELECT EXISTS(SELECT 1 FROM car_days d LEFT JOIN bookings b ON b.id=d.booking_id
                 WHERE d.car_id=:id AND d.rental_date>=:startDate AND d.rental_date<:endDate AND
                 """+OCCUPIED+")").param("id",id).param("startDate",start).param("endDate",end).query(Boolean.class).single();
-        return new Preview(car.id(),start,end,!occupied,occupied ? null : car.dailyRateMinor()*days,"INR");
+        return new Preview(car.id(),start,end,!occupied,occupied ? null : car.dailyRateMinor()*days,"INR",car.dailyRateMinor(),days);
     }
 
     List<Day> calendar(long id,long vendor,LocalDate start,LocalDate end) {
@@ -128,6 +130,7 @@ class CatalogService {
     public void block(long id,long vendor,Block block) {
         range(block.startDate(),block.endDate());
         lock(id,vendor);
+        lifecycle.settleDueForLockedCar(id);
         try {
             for (LocalDate date : block.startDate().datesUntil(block.endDate()).toList()) {
                 jdbc.sql("INSERT INTO car_days (car_id,rental_date,block_reason) VALUES (:id,:date,:reason)")

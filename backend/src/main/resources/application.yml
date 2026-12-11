@@ -5,6 +5,8 @@ spring:
     import: "optional:file:../.env[.properties],optional:file:./.env[.properties]"
   datasource:
     url: "${JDBC_URL:jdbc:mysql://127.0.0.1:${MYSQL_PORT:3306}/${MYSQL_DATABASE:drivehub}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}"
+    hikari:
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout=${INVENTORY_LOCK_WAIT_SECONDS:3}
     username: ${MYSQL_USER}
     password: ${MYSQL_PASSWORD}
   data:
