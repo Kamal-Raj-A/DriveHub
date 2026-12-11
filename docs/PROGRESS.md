@@ -42,6 +42,20 @@ Checks ran in PowerShell on Windows 11. A version on PATH establishes that the c
 - [x] Add the frontend layout, development API status, npm lockfile and build checks.
 - [x] Validate Compose, build and test both projects and document local startup.
 
+## Phase 3 verification · 11 December 2026
+
+The local Phase 2 checkpoint is `077a5c1`. Identity and onboarding reuse the V1 users, user_roles and vendors tables. No new migration was required.
+
+| Check | Observed result |
+| --- | --- |
+| Backend | Java 21 Maven Wrapper verify succeeded from a clean source copy without the developer .env. Eight tests passed with zero failures, errors or skips. Two test signing-key and lifetime configuration. Six use MySQL/Redis Testcontainers, including the two Phase 2 infrastructure tests. |
+| Identity and roles | Tests covered customer and pending vendor registration, duplicate and concurrent normalized email registration, input allowlists, hashing, generic login failures, invalid JWTs, owner-scoped profile data, disabled accounts and role changes on an existing token. |
+| Frontend | ESLint, TypeScript and the Vite production build passed. Headless Chrome exercised the real API on a disposable stack for registration, login, protected redirects, logout, admin approval, approved vendor login, role-based navigation and access denial. The browser clock was advanced to exercise session expiry. The API separately rejected an expired signed token. |
+| Local deployment | The Phase 3 API and Vite proxy returned healthy on ports 8080 and 5173. MySQL and Redis reported healthy. The anonymous profile returned HTTP 401 with a problem body and Bearer challenge. Development OpenAPI lists the identity endpoints and Bearer scheme. |
+| Credentials and test data | Private local configuration values were checked against committed and trackable sources without printing them. No matches were found. The browser test project and its database volumes were removed. |
+
+Local acceptance is complete. Remote CI execution is pending. The next approved implementation phase can build the car catalog and vendor inventory on these identity boundaries.
+
 ## Development checklist
 
 ### 1 · Architecture and project foundation
@@ -53,8 +67,8 @@ Checks ran in PowerShell on Windows 11. A version on PATH establishes that the c
 
 ### 3 · Authentication and authorization
 
-- [ ] Register/login, hash passwords, verify JWTs and apply current account status/role checks.
-- [ ] Exercise wrong-role, cross-owner and disabled-account cases. Bootstrap the initial admin privately.
+- [x] Register/login, hash passwords, verify JWTs and apply current account status/role checks.
+- [x] Check role denial, stale permissions, disabled accounts and owner-scoped vendor profile lookup. Bootstrap the initial admin privately in the development profile.
 
 ### 4 · Catalog and vendor management
 

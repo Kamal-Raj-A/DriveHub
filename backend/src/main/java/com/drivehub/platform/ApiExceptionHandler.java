@@ -13,6 +13,24 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
+    @ExceptionHandler(com.drivehub.identity.IdentityFailure.class)
+    ProblemDetail identityFailure(com.drivehub.identity.IdentityFailure failure) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(failure.status, failure.getMessage());
+        problem.setProperty("code", failure.code);
+        problem.setProperty("requestId", UUID.randomUUID().toString());
+        return problem;
+    }
+
+    @Override
+    protected org.springframework.http.ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, org.springframework.http.HttpHeaders headers,
+            org.springframework.http.HttpStatusCode status, org.springframework.web.context.request.WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "The request could not be processed.");
+        problem.setProperty("code", status.value() == 400 ? "VALIDATION_ERROR" : "REQUEST_ERROR");
+        problem.setProperty("requestId", UUID.randomUUID().toString());
+        return super.handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpectedFailure(Exception error) {
         String requestId = UUID.randomUUID().toString();

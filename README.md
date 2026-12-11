@@ -2,7 +2,7 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 2 scaffold verified locally · 11 December 2026.** The repository includes the React landing page, Spring Boot infrastructure and the initial database schema. The progress tracker records local verification.
+**Phase 3 authentication · 11 December 2026.** Customers, vendors and administrators can sign in to role-specific account pages. The progress tracker records local verification.
 
 ## The intended customer journey
 
@@ -34,6 +34,40 @@ One backend deployment gives a booking, its inventory claims and its payment dec
 | [Seven-day plan](docs/IMPLEMENTATION_PLAN.md) | Daily demonstrations, dependencies, risks and scope trade-offs |
 | [Progress](docs/PROGRESS.md) | Verified tool versions, blockers and phase-by-phase checklist |
 
+## Sign in and test the three roles
+
+- Open [customer registration](http://127.0.0.1:5173/register) to create a CUSTOMER. Registration signs you in through the ordinary login API. Open [sign in](http://127.0.0.1:5173/login) after signing out or reloading the page.
+- Open [vendor registration](http://127.0.0.1:5173/register/vendor) in another browser session. The business application starts PENDING. An admin can review it under Pending vendor applications. After approval choose **Check approval** on the applicant's screen, or sign in again. The vendor retains customer access.
+- To initialize an administrator locally, stop the running API and use the development profile with the operator settings below. Keep these credentials private. Repeating bootstrap for the same admin email preserves its password. A collision with an ordinary account fails startup.
+
+From the workspace root, in a PowerShell session with JDK 21:
+
+```powershell
+$env:DEV_ADMIN_ENABLED = 'true'
+$env:DEV_ADMIN_EMAIL = Read-Host 'Development admin email'
+$env:DEV_ADMIN_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'Development admin password' -AsSecureString)).Password
+Set-Location backend
+.\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
+```
+
+Sign in with that email and password. After initialization, stop the API and clear the three process variables with `Remove-Item Env:DEV_ADMIN_ENABLED,Env:DEV_ADMIN_EMAIL,Env:DEV_ADMIN_PASSWORD` before starting it normally. Bootstrap is disabled by default.
+
+### Signing key and sessions
+
+On first setup, assign `JWT_SIGNING_SECRET` a cryptographically random Base64 value with at least 32 decoded bytes in the ignored root `.env`. Run this after copying the template, from the project root, to fill its empty key without displaying it:
+
+```powershell
+$path = (Resolve-Path .env).Path
+$config = [IO.File]::ReadAllText($path)
+if ($config -match '(?m)^JWT_SIGNING_SECRET=\r?$') {
+    $bytes = [Security.Cryptography.RandomNumberGenerator]::GetBytes(48)
+    $key = [Convert]::ToBase64String($bytes)
+    [IO.File]::WriteAllText($path, ($config -replace '(?m)^JWT_SIGNING_SECRET=\r?$', ('JWT_SIGNING_SECRET=' + $key)))
+}
+```
+
+Passwords require at least 12 characters and at most 72 UTF-8 bytes. BCrypt uses cost 12. HS256 access tokens expire after 900 seconds by default. `JWT_TTL_SECONDS` accepts 1–3600 seconds. The browser keeps the token in memory and clears the private query cache on sign-out. Reload, logout and expiry require a fresh login. A token copied before logout stays valid until its expiry unless current account restrictions prevent access. Each protected request checks current roles and vendor approval in MySQL.
+
 ## Local development
 
 Use JDK 21, Node 22.12 or later in the 22.x line, and Docker Desktop with Compose. Set the shell session's Java path if an older or newer installation takes precedence. For the verified Windows installation:
@@ -45,7 +79,7 @@ java -version
 docker compose version
 ```
 
-From the workspace root, copy `.env.example` to `.env` on first setup. Replace the three development password placeholders with separate private values. Set `MYSQL_PORT=3307` if 3306 cannot be bound. The API and Compose both read the same file.
+From the workspace root, copy `.env.example` to `.env` on first setup. Replace the three development password placeholders with separate private values and generate the signing key as described above. Set `MYSQL_PORT=3307` if 3306 cannot be bound. The API and Compose both read the same file.
 
 ```powershell
 Copy-Item -LiteralPath .env.example -Destination .env

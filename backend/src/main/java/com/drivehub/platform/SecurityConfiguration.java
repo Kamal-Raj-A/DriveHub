@@ -1,32 +1,70 @@
 package com.drivehub.platform;
 
+import com.drivehub.identity.IdentityService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.*;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.*;
+import org.springframework.security.web.access.AccessDeniedHandler;
 
-@Configuration(proxyBeanMethods = false)
+@org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
+@Configuration(proxyBeanMethods=false)
 class SecurityConfiguration {
-    @Bean
-    SecurityFilterChain security(HttpSecurity http,
-                                 @Value("${springdoc.api-docs.enabled:false}") boolean documentationEnabled)
-            throws Exception {
-        return http
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) ->
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
+    @Bean PasswordEncoder passwords() { return new BCryptPasswordEncoder(12); }
+
+    @Bean SecurityFilterChain security(HttpSecurity http, IdentityService identity, ObjectMapper json,
+            @Value("${springdoc.api-docs.enabled:false}") boolean docs) throws Exception {
+        AuthenticationEntryPoint unauthorized = (request,response,error) -> {
+            if (error instanceof DisabledException) {
+                problem(json,response,403,"FORBIDDEN","Account disabled.");
+            } else {
+                response.setHeader("WWW-Authenticate","Bearer");
+                problem(json,response,401,"UNAUTHENTICATED","Authentication required.");
+            }
+        };
+        AccessDeniedHandler forbidden = (request,response,error) -> problem(json,response,403,"FORBIDDEN","Access denied.");
+        return http.csrf(csrf -> csrf.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(c -> c.disable())
+                .oauth2ResourceServer(resource -> resource.authenticationEntryPoint(unauthorized)
+                        .accessDeniedHandler(forbidden).jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
+                            long id;
+                            try { id = Long.parseLong(token.getSubject()); }
+                            catch (NumberFormatException ex) { throw new BadCredentialsException("Invalid subject"); }
+                            var current = identity.current(id);
+                            var authorities = current.roles().stream()
+                                    .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name())).toList();
+                            return UsernamePasswordAuthenticationToken.authenticated(current,null,authorities);
+                        })))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
                 .authorizeHttpRequests(routes -> {
-                    routes.requestMatchers(HttpMethod.GET, "/api/v1/health", "/actuator/health").permitAll();
-                    if (documentationEnabled) {
-                        routes.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
-                                "/swagger-ui.html", "/swagger-ui/**").permitAll();
-                    }
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/health","/actuator/health").permitAll();
+                    if (docs) routes.requestMatchers(HttpMethod.GET,"/v3/api-docs","/v3/api-docs/**","/swagger-ui.html","/swagger-ui/**").permitAll();
+                    routes.requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/register/vendor","/api/v1/auth/login").permitAll();
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/me").authenticated();
+                    routes.requestMatchers("/api/v1/me/vendor-application").hasRole("CUSTOMER");
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/vendor/profile").hasRole("VENDOR");
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/admin/vendor-applications").hasRole("ADMIN");
+                    routes.requestMatchers(HttpMethod.PUT,"/api/v1/admin/vendors/*/decision").hasRole("ADMIN");
                     routes.anyRequest().denyAll();
-                })
-                .build();
+                }).build();
+    }
+
+    private static void problem(ObjectMapper json, HttpServletResponse response, int status, String code, String title) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/problem+json");
+        json.writeValue(response.getOutputStream(), Map.of("status",status,"code",code,"title",title,"detail",title,
+                "requestId",UUID.randomUUID().toString()));
     }
 }

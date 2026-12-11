@@ -1,6 +1,6 @@
 # Planned REST contract
 
-Base path `/api/v1`. The infrastructure health route is implemented. The business routes below are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+Base path `/api/v1`. Health, identity and vendor onboarding are implemented. Rental, service, payment and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
 
 Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
 
@@ -23,6 +23,14 @@ Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vend
 | `GET /cars/{id}/availability` | Public | Required `startDate,endDate` → `200 {carId,startDate,endDate,available,quoteMinor,currency}`. A quote describes the current rate. Creation rechecks under lock. |
 | `GET /service-slots` | Public | Filter by `vendorId,city,from,to`. `200` page of eligible slot IDs, label, vendor, start/end instants and price. |
 | `GET /cars/{id}/reviews`, `GET /vendors/{id}/reviews` | Public | `200` page of published reviews. The vendor feed can include both rentals and service appointments. |
+
+### Implemented identity operations
+
+Public registration accepts only the documented DTO fields. Unknown fields such as `role` or `roles` return 400. The public vendor form uses `POST /auth/register/vendor` with `displayName,email,password,businessName,city`. The account and PENDING application commit together. Existing customers can use `POST /me/vendor-application`. `UserView` contains `id,displayName,email,roles,vendorApplicationStatus`. Registration returns 201. A duplicate normalized email returns 409. Login failures for unknown, disabled and incorrect credentials share a generic 401 response.
+
+Approved vendors can read their own application through `GET /vendor/profile`. Administrators can read up to 100 pending applications in ID order through `GET /admin/vendor-applications` and use `PUT /admin/vendors/{id}/decision` to approve or reject. This bounded queue supports onboarding in Phase 3. Platform-wide reporting belongs to later phases. Decision rows retain the admin ID, timestamp and reason. An identical repeated decision is idempotent.
+
+Use the login token in Swagger UI's Bearer authorization control. Missing, expired, malformed or invalidly signed credentials return 401. A verified token belonging to a disabled account or a caller lacking the required role returns 403. All protected routes read live authorization state. Logout clears browser memory and private query caches. The API has no refresh or revocation endpoint.
 
 ## Customer bookings, checkout and reviews
 
