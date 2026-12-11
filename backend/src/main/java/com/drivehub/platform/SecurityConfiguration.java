@@ -57,6 +57,9 @@ class SecurityConfiguration {
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/vendor/profile").hasRole("VENDOR");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/admin/vendor-applications").hasRole("ADMIN");
                     routes.requestMatchers(HttpMethod.PUT,"/api/v1/admin/vendors/*/decision").hasRole("ADMIN");
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/cars","/api/v1/cars/filters","/api/v1/cars/*","/api/v1/cars/*/availability").permitAll();
+                    routes.requestMatchers("/api/v1/vendor/cars","/api/v1/vendor/cars/**").hasRole("VENDOR");
+                    routes.requestMatchers("/api/v1/admin/cars","/api/v1/admin/cars/**").hasRole("ADMIN");
                     routes.anyRequest().denyAll();
                 }).build();
     }

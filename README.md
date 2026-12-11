@@ -2,7 +2,7 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 3 authentication · 11 December 2026.** Customers, vendors and administrators can sign in to role-specific account pages. The progress tracker records local verification.
+**Phase 4 catalog and fleet management · 11 December 2026.** Explore published cars and preview dates. Approved vendors manage fleet listings and administrators review submissions. The progress tracker records local verification.
 
 ## The intended customer journey
 
@@ -33,6 +33,15 @@ One backend deployment gives a booking, its inventory claims and its payment dec
 | [API contract](docs/API_CONTRACT.md) | Routes, DTOs, error codes and client retry behaviour |
 | [Seven-day plan](docs/IMPLEMENTATION_PLAN.md) | Daily demonstrations, dependencies, risks and scope trade-offs |
 | [Progress](docs/PROGRESS.md) | Verified tool versions, blockers and phase-by-phase checklist |
+
+## Try the catalog locally
+
+1. Create a vendor account and approve its vendor application using the administrator setup below.
+2. Sign in as the vendor and open [My Fleet](http://127.0.0.1:5173/vendor/fleet). Create a car with the form, or send the [optional development vehicle](docs/demo/phase4-car.json) to the vendor create route in Swagger. Use a unique registration on repeat runs. Empty image lists use DriveHub's built-in placeholder.
+3. Sign in as the administrator and approve the pending car in [Car listings](http://127.0.0.1:5173/admin/cars). Open [Explore Cars](http://127.0.0.1:5173/cars) in a guest tab and check its availability.
+4. In My Fleet, block dates for that car. The return date is exclusive. Repeat the preview after unblocking to see the change.
+
+Use local development accounts and a disposable database for the demo.
 
 ## Sign in and test the three roles
 

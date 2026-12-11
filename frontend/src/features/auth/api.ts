@@ -16,6 +16,7 @@ export async function request<T>(path: string, method = 'GET', body?: object, to
     const issue = await response.json().catch(() => ({}))
     throw new ApiError(response.status, issue.detail || 'Request failed. Please try again.')
   }
+  if (response.status === 204 || response.headers.get('content-length') === '0') return undefined as T
   return response.json()
 }
 export function home(user: Profile) {

@@ -76,12 +76,12 @@ class InfrastructureTest {
         sql.update("""
                 INSERT INTO cars (id, vendor_id, registration_normalized, make, model, city, seats, transmission,
                     daily_rate_minor, approval_status, active)
-                VALUES (1, -1, 'TEST-1', 'Fixture', 'Fixture', 'Pune', 4, 'MANUAL', 20000, 'APPROVED', TRUE)
+                VALUES (-1, -1, 'TEST-1', 'Fixture', 'Fixture', 'Pune', 4, 'MANUAL', 20000, 'APPROVED', TRUE)
                 """);
-        sql.update("INSERT INTO car_days VALUES (1, '2040-03-11', NULL, 'Maintenance')");
-        assertThatThrownBy(() -> sql.update("INSERT INTO car_days VALUES (1, '2040-03-11', NULL, 'Other')"))
+        sql.update("INSERT INTO car_days VALUES (-1, '2040-03-11', NULL, 'Maintenance')");
+        assertThatThrownBy(() -> sql.update("INSERT INTO car_days VALUES (-1, '2040-03-11', NULL, 'Other')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThat(sql.update("INSERT INTO car_days VALUES (1, '2040-03-12', NULL, 'Adjacent')")).isEqualTo(1);
+        assertThat(sql.update("INSERT INTO car_days VALUES (-1, '2040-03-12', NULL, 'Adjacent')")).isEqualTo(1);
 
         sql.update("""
                 INSERT INTO service_slots (id, vendor_id, label, starts_at, ends_at, price_minor, offered)
@@ -203,5 +203,133 @@ class InfrastructureTest {
             var invalid = signer.encode(org.springframework.security.oauth2.jwt.JwtEncoderParameters.from(header,claims));
             authorized("/me",invalid.getTokenValue()).andExpect(status().isUnauthorized());
         }
+    }
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    org.springframework.jdbc.core.simple.JdbcClient catalogSql;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    org.springframework.data.redis.core.StringRedisTemplate catalogRedis;
+
+    private org.springframework.test.web.servlet.ResultActions carCall(
+            org.springframework.http.HttpMethod method, String path, String token, Object body) throws Exception {
+        var call = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(method,"/api/v1"+path);
+        if(token!=null) call.header("Authorization","Bearer "+token);
+        if(body!=null) call.contentType("application/json").content(json.writeValueAsBytes(body));
+        return mvc.perform(call);
+    }
+
+    private long accountId(String email) {
+        return sql.queryForObject("SELECT id FROM users WHERE email_normalized=?",Long.class,email);
+    }
+
+    private String vendor(String email, boolean approved) throws Exception {
+        postJson("/auth/register/vendor",java.util.Map.of("email",email,"displayName","Fleet owner",
+                "password",password,"businessName","Fleet","city","Pune")).andExpect(status().isCreated());
+        if(approved) {
+            long id=accountId(email);
+            sql.update("UPDATE vendors SET approval_status='APPROVED' WHERE owner_user_id=?",id);
+            sql.update("INSERT INTO user_roles VALUES (?, 'VENDOR')",id);
+        }
+        return login(email);
+    }
+
+    private java.util.Map<String,Object> listingInput(String registration,String model,int rate) {
+        var data=new java.util.HashMap<String,Object>();
+        data.put("make","Phase Four"); data.put("model",model); data.put("registration",registration);
+        data.put("year",2024); data.put("vehicleType","SUV"); data.put("fuel","HYBRID");
+        data.put("transmission","AUTOMATIC"); data.put("seats",5); data.put("city","Pune");
+        data.put("pickupLocation","Station"); data.put("dailyPrice",rate); data.put("description","Test listing");
+        data.put("imageUrls",java.util.List.of());
+        return data;
+    }
+
+    @Test
+    void catalogOwnershipModerationSearchAndRedis() throws Exception {
+        var post=org.springframework.http.HttpMethod.POST;
+        var put=org.springframework.http.HttpMethod.PUT;
+        var read=org.springframework.http.HttpMethod.GET;
+        var delete=org.springframework.http.HttpMethod.DELETE;
+        String owner=vendor("catalog-owner@example.invalid",true);
+        String other=vendor("catalog-other@example.invalid",true);
+        String pending=vendor("catalog-pending@example.invalid",false);
+        postJson("/auth/register",java.util.Map.of("email","catalog-operator@example.invalid","password",password,
+                "displayName","Catalog operator")).andExpect(status().isCreated());
+        long adminId=accountId("catalog-operator@example.invalid");
+        sql.update("INSERT INTO user_roles VALUES (?, 'ADMIN')",adminId);
+        String admin=login("catalog-operator@example.invalid");
+        carCall(post,"/vendor/cars",pending,listingInput("PHASE4-1","Tourer",1500)).andExpect(status().isForbidden());
+        var invalid=listingInput("PHASE4-1","Tourer",1500);
+        invalid.put("imageUrls",java.util.List.of("http://example.invalid/car.jpg"));
+        carCall(post,"/vendor/cars",owner,invalid).andExpect(status().isBadRequest());
+        var first=listingInput("PHASE4-1","Tourer",1500);
+        String id=json.readTree(carCall(post,"/vendor/cars",owner,first).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.approvalStatus").value("PENDING")).andReturn().getResponse().getContentAsString())
+                .at("/car/id").asText();
+        carCall(post,"/vendor/cars",owner,first).andExpect(status().isConflict());
+        carCall(put,"/vendor/cars/"+id,other,first).andExpect(status().isNotFound());
+        carCall(read,"/cars/"+id,null,null).andExpect(status().isNotFound());
+        carCall(read,"/admin/cars",owner,null).andExpect(status().isForbidden());
+        String decision="/admin/cars/"+id+"/decision";
+        carCall(put,decision,admin,java.util.Map.of("decision","REJECTED")).andExpect(status().isBadRequest());
+        carCall(put,decision,admin,java.util.Map.of("decision","REJECTED","reason","Fix details")).andExpect(status().isOk());
+        carCall(put,decision,admin,java.util.Map.of("decision","APPROVED")).andExpect(status().isConflict());
+        first.put("description","Corrected details");
+        carCall(put,"/vendor/cars/"+id,owner,first).andExpect(status().isOk()).andExpect(jsonPath("$.approvalStatus").value("PENDING"));
+        mvc.perform(get("/api/v1/cars/filters")).andExpect(status().isOk());
+        assertThat(catalogRedis.hasKey("drivehub:catalog:options:v1")).isTrue();
+        carCall(put,decision,admin,java.util.Map.of("decision","APPROVED")).andExpect(status().isOk());
+        assertThat(catalogRedis.hasKey("drivehub:catalog:options:v1")).isFalse();
+        carCall(read,"/cars/"+id,null,null).andExpect(status().isOk()).andExpect(jsonPath("$.registration").doesNotExist());
+        String cheaper=json.readTree(carCall(post,"/vendor/cars",owner,listingInput("PHASE4-2","Sprint",1000)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).at("/car/id").asText();
+        carCall(put,"/admin/cars/"+cheaper+"/decision",admin,java.util.Map.of("decision","APPROVED")).andExpect(status().isOk());
+        var search=get("/api/v1/cars").param("make","Phase Four").param("city","Pune").param("fuel","HYBRID")
+                .param("vehicleType","SUV").param("seats","5").param("transmission","AUTOMATIC")
+                .param("minDailyRateMinor","90000").param("maxDailyRateMinor","160000").param("sort","PRICE_ASC").param("size","1");
+        org.mockito.Mockito.clearInvocations(catalogSql);
+        mvc.perform(search).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.items[0].id").value(cheaper));
+        org.mockito.Mockito.verify(catalogSql,org.mockito.Mockito.times(2)).sql(org.mockito.ArgumentMatchers.anyString());
+        mvc.perform(search.param("page","1")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(id));
+        carCall(delete,"/admin/cars/"+cheaper,admin,null).andExpect(status().isNoContent());
+        carCall(read,"/cars/"+cheaper,null,null).andExpect(status().isNotFound());
+
+        String blocks="/vendor/cars/"+id+"/blocks";
+        var occupied=java.util.Map.of("startDate","2040-07-11","endDate","2040-07-12","reason","Inspection");
+        carCall(post,blocks,owner,occupied).andExpect(status().isCreated());
+        carCall(post,blocks,owner,java.util.Map.of("startDate","2040-07-10","endDate","2040-07-13","reason","Overlap"))
+                .andExpect(status().isConflict());
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM car_days WHERE car_id=?",Integer.class,id)).isEqualTo(1);
+        mvc.perform(get("/api/v1/cars/"+id+"/availability").param("startDate","2040-07-10").param("endDate","2040-07-11"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.available").value(true)).andExpect(jsonPath("$.quoteMinor").value(150000));
+        mvc.perform(get("/api/v1/cars/"+id+"/availability").param("startDate","2040-07-11").param("endDate","2040-07-12"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
+        mvc.perform(get("/api/v1/cars").param("make","Phase Four").param("startDate","2040-07-11").param("endDate","2040-07-12"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/v1/cars").param("startDate","2040-07-11").param("endDate","2040-08-11"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1"+blocks)
+                .header("Authorization","Bearer "+owner).param("startDate","2040-07-11").param("endDate","2040-07-12"))
+                .andExpect(status().isNoContent());
+        try {
+            org.mockito.Mockito.doThrow(new org.springframework.data.redis.RedisConnectionFailureException("Test outage"))
+                    .when(catalogRedis).opsForValue();
+            mvc.perform(get("/api/v1/cars/filters")).andExpect(status().isOk()).andExpect(jsonPath("$.makes[0]").value("Phase Four"));
+        } finally { org.mockito.Mockito.reset(catalogRedis); }
+        String racePath="/api/v1"+blocks;
+        var raceStart=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<Integer> competingBlock=()->{
+            raceStart.await();
+            return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(racePath)
+                    .header("Authorization","Bearer "+owner).contentType("application/json")
+                    .content(json.writeValueAsBytes(occupied))).andReturn().getResponse().getStatus();
+        };
+        try (var workers=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var a=workers.submit(competingBlock);
+            var b=workers.submit(competingBlock);
+            raceStart.countDown();
+            assertThat(java.util.List.of(a.get(),b.get())).containsExactlyInAnyOrder(201,409);
+        }
+        sql.update("UPDATE users SET status='DISABLED' WHERE id=?", accountId("catalog-owner@example.invalid"));
+        carCall(read,"/cars/"+id,null,null).andExpect(status().isNotFound());
     }
 }

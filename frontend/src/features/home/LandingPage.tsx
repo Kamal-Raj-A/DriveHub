@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { CarFront, Wrench } from 'lucide-react'
 import { ApiStatus } from '@/features/status/ApiStatus'
 
@@ -12,7 +13,8 @@ export function LandingPage() {
         <section className="rounded-xl border border-border bg-white p-6">
           <CarFront aria-hidden="true" className="mb-4 text-primary" />
           <h2 className="text-lg font-semibold">Rent a car</h2>
-          <p className="mt-2 text-sm text-slate-600">Browse vehicles and check availability for your travel dates when the catalog opens.</p>
+          <p className="mt-2 text-sm text-slate-600">Browse vehicles and check availability for your travel dates.</p>
+          <Link className="mt-3 inline-block font-semibold text-blue-800 underline" to="/cars">Explore cars</Link>
         </section>
         <section className="rounded-xl border border-border bg-white p-6">
           <Wrench aria-hidden="true" className="mb-4 text-primary" />

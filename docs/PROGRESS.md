@@ -56,6 +56,15 @@ The local Phase 2 checkpoint is `077a5c1`. Identity and onboarding reuse the V1 
 
 Local acceptance is complete. Remote CI execution is pending. The next approved implementation phase can build the car catalog and vendor inventory on these identity boundaries.
 
+## Phase 4 verification · 11 December 2026
+
+- Checkpoint d6e8f2f captures the approved Phase 3 identity work. V2 adds car metadata and review fields. The V1 baseline remains byte-for-byte identical to the checkpoint.
+- Maven Wrapper verify passed with nine tests, zero failures and zero skips. The catalog integration verifies ownership, review transitions, public visibility, filters and pagination, the two-query catalog page, Redis invalidation and fallback, exclusive-end previews, rollback and competing date blocks.
+- Frontend lint, TypeScript and production build passed. The fleet, review and Explore Cars pages use the real API.
+- The existing local schema upgraded from V1 to V2, and the catalog returned HTTP 200 through Vite.
+- Headless Chrome passed vendor onboarding and listing submission, admin approval, guest catalog visibility, mobile details, and the public availability round trip after vendor block and unblock. The disposable browser project and its volumes were removed.
+- An optional development payload is available under docs/demo. Load it through the ordinary vendor workflow. Local verification is complete, and remote CI execution is pending.
+
 ## Development checklist
 
 ### 1 · Architecture and project foundation
@@ -72,8 +81,9 @@ Local acceptance is complete. Remote CI execution is pending. The next approved 
 
 ### 4 · Catalog and vendor management
 
-- [ ] Approve vendor and car, manage owned listings and prices, and search with filters and exclusive-end dates.
-- [ ] Verify that unapproved/withdrawn listings are hidden and existing booking prices survive a rate change.
+- [x] Approve vendor and car, manage owned listings and prices, and search with filters and exclusive-end dates.
+- [x] Verify public visibility, role restrictions and conflicting date blocks.
+- [ ] Verify booked price snapshots when Phase 5 adds the booking write flow.
 
 ### 5 · Concurrency-safe rental bookings
 

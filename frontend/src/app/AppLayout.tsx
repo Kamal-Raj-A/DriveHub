@@ -14,7 +14,10 @@ export function AppLayout() {
             <CarFront size={22} aria-hidden="true" /> DriveHub
           </Link>
           <nav aria-label="Account" className="ml-auto flex flex-wrap items-center gap-4 text-sm font-semibold text-primary">
+            <Link to="/cars">Explore Cars</Link>
             {user ? <>
+              {user.roles.includes('VENDOR') && <Link to="/vendor/fleet">My Fleet</Link>}
+              {user.roles.includes('ADMIN') && <Link to="/admin/cars">Car listings</Link>}
               <Link to={home(user)}>My account</Link>
               {user.roles.includes('CUSTOMER') && <Link to="/customer">Customer</Link>}
               <Link to="/" onClick={logout}>Sign out</Link>

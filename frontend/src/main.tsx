@@ -7,6 +7,8 @@ import { LandingPage } from '@/features/home/LandingPage'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { AuthPage } from '@/features/auth/AuthPage'
 import { Dashboard, Protected, Unauthorized } from '@/features/auth/AccountPages'
+import { Explore, CarDetails } from '@/features/catalog/CatalogPages'
+import { Listings, EditCar, FleetCalendar } from '@/features/catalog/Management'
 import './index.css'
 
 const queryClient = new QueryClient()
@@ -20,6 +22,15 @@ createRoot(container).render(
         <Routes>
           <Route element={<AppLayout />}>
             <Route index element={<LandingPage />} />
+            <Route path="cars" element={<Explore />} />
+            <Route path="cars/:id" element={<CarDetails />} />
+            <Route element={<Protected role="VENDOR" />}>
+              <Route path="vendor/fleet" element={<Listings />} />
+              <Route path="vendor/fleet/new" element={<EditCar />} />
+              <Route path="vendor/fleet/:id" element={<EditCar />} />
+              <Route path="vendor/fleet/:id/availability" element={<FleetCalendar />} />
+            </Route>
+            <Route element={<Protected role="ADMIN" />}><Route path="admin/cars" element={<Listings admin />} /></Route>
             <Route path="login" element={<AuthPage key="login" mode="login" />} />
             <Route path="register" element={<AuthPage key="customer" mode="customer" />} />
             <Route path="register/vendor" element={<AuthPage key="vendor" mode="vendor" />} />

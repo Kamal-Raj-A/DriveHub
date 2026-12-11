@@ -1,6 +1,6 @@
 # Planned REST contract
 
-Base path `/api/v1`. Health, identity and vendor onboarding are implemented. Rental, service, payment and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+Base path `/api/v1`. Health, identity, vendor onboarding and the car catalog are implemented. Booking, service, payment and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
 
 Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
 
@@ -18,7 +18,7 @@ Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vend
 | `POST /me/vendor-application` | Customer | `{businessName,city}` → `201 VendorApplication` (PENDING). One application per owner. |
 | `GET /me/vendor-application` | Customer | `200 VendorApplication` including the decision or `404` if absent. |
 | `GET /cars/filters` | Public | `200 {cities,makes,transmissions}` for catalog controls. |
-| `GET /cars` | Public | Filters `city,make,seats,transmission,minDailyRateMinor,maxDailyRateMinor,startDate,endDate`. Date filters must be paired. `200` page of CarSummary. |
+| `GET /cars` | Public | Filters `city,make,vehicleType,fuel,transmission,seats,minDailyRateMinor,maxDailyRateMinor,startDate,endDate`. Sort by `RECENT`, `PRICE_ASC` or `PRICE_DESC`. Date filters must be paired. `200` page of CarSummary. |
 | `GET /cars/{id}` | Public | `200 CarDetail` with vendor display name, published specifications and current rate. |
 | `GET /cars/{id}/availability` | Public | Required `startDate,endDate` → `200 {carId,startDate,endDate,available,quoteMinor,currency}`. A quote describes the current rate. Creation rechecks under lock. |
 | `GET /service-slots` | Public | Filter by `vendorId,city,from,to`. `200` page of eligible slot IDs, label, vendor, start/end instants and price. |
@@ -31,6 +31,14 @@ Public registration accepts only the documented DTO fields. Unknown fields such 
 Approved vendors can read their own application through `GET /vendor/profile`. Administrators can read up to 100 pending applications in ID order through `GET /admin/vendor-applications` and use `PUT /admin/vendors/{id}/decision` to approve or reject. This bounded queue supports onboarding in Phase 3. Platform-wide reporting belongs to later phases. Decision rows retain the admin ID, timestamp and reason. An identical repeated decision is idempotent.
 
 Use the login token in Swagger UI's Bearer authorization control. Missing, expired, malformed or invalidly signed credentials return 401. A verified token belonging to a disabled account or a caller lacking the required role returns 403. All protected routes read live authorization state. Logout clears browser memory and private query caches. The API has no refresh or revocation endpoint.
+
+### Car listing operations and date rules
+
+CarInput requires `registration,make,model,year,vehicleType,fuel,transmission,seats,city,pickupLocation,dailyPrice,description,imageUrls`. The API validates decimal INR and stores integer paise. Responses include `dailyPrice` and `dailyRateMinor`. Only fleet and admin responses include registration and review metadata. Image URLs must use HTTPS and are loaded by the browser. Empty image lists use a built-in placeholder.
+
+Deactivate a listing with `DELETE /vendor/cars/{id}` or `DELETE /admin/cars/{id}`. Both return 204 and preserve existing blocks and reservations. Use `GET /admin/cars?status=PENDING&active=true` for a pending queue. A rejection requires a reason. Material edits return a listing to pending review. Price-only edits preserve approval. Deactivated listings remain withdrawn.
+
+Date ranges require both endpoints, use an exclusive return date and cover 1–30 days. Public previews return a current quote for an available range. A vendor block conflicts atomically with any existing car-day claim. Unblocking removes only vendor blocks. Redis caches public filter options for 60 seconds with invalidation after listing changes. Search and date quotes read MySQL directly.
 
 ## Customer bookings, checkout and reviews
 
@@ -81,8 +89,8 @@ A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived paym
 
 | Method and path | Request and result |
 | --- | --- |
-| `GET /vendor/cars`, `POST /vendor/cars` | Page owned cars or submit `{registration,make,model,city,seats,transmission,dailyRateMinor}` → `201` PENDING listing. |
-| `GET /vendor/cars/{id}`, `PATCH /vendor/cars/{id}` | Inspect or update allowed listing fields including price and `active`. Material specification changes return it to PENDING. Price-only edits apply to new bookings. Withdrawal preserves existing agreements. |
+| `GET /vendor/cars`, `POST /vendor/cars` | Page owned cars or submit CarInput → `201` PENDING listing. |
+| `GET /vendor/cars/{id}`, `PUT /vendor/cars/{id}` | Inspect or replace the editable fields with CarInput. Material specification changes return it to PENDING. Price-only edits apply to new bookings. Withdrawal preserves existing agreements. |
 | `GET /vendor/cars/{id}/calendar` | `startDate,endDate` → days marked FREE, BLOCKED or BOOKED, including active holds. |
 | `POST /vendor/cars/{id}/blocks` | `{startDate,endDate,reason}` → `201` on blocking the entire range, `409` on collision. End date is exclusive. |
 | `DELETE /vendor/cars/{id}/blocks` | Query `startDate,endDate` → `204`. Remove vendor blocks in the range, leaving customer claims intact. |

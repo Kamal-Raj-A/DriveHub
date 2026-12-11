@@ -1,0 +1,15 @@
+{
+  "make": "DriveHub",
+  "model": "Demo Tourer",
+  "year": 2024,
+  "registration": "DEMO-P4-001",
+  "vehicleType": "SUV",
+  "fuel": "HYBRID",
+  "transmission": "AUTOMATIC",
+  "seats": 5,
+  "city": "Pune",
+  "pickupLocation": "Demo pickup point",
+  "dailyPrice": 1250.5,
+  "description": "Development fixture for trying listing review and availability.",
+  "imageUrls": []
+}
