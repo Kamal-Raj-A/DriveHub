@@ -1,0 +1,102 @@
+# System architecture
+
+DriveHub uses one Spring Boot process and one InnoDB database. A reservation can therefore acquire inventory, record its price and commit its state in one local transaction. A student can deploy this with one Compose project and demonstrate the guarantee using two independent database connections. The payment provider remains a separate system, so checkout needs a recovery path across two commits.
+
+```mermaid
+flowchart LR
+    Web["React SPA"] -->|JSON / JWT| API["Spring Boot API"]
+    Web -->|Checkout with test order ID| RP["Razorpay Test Mode"]
+    API -->|Create order| RP
+    RP -->|Signed webhook| API
+    API -->|Transactions and inbox| SQL[("MySQL 8.4")]
+    API -->|Filter cache and rate limits| Redis[("Redis")]
+    Jobs["Scheduled jobs in the API process"] -->|Expire, complete, process inbox| SQL
+```
+
+## Feature boundaries
+
+Backend features live under `backend/src/main/java/.../drivehub/`. Each feature owns its writes and exposes application services. Small web, domain and persistence packages can live inside a feature. A workflow service coordinates cross-feature commands in the same transaction without exposing a repository to another feature.
+
+| Feature | Responsibility |
+| --- | --- |
+| `identity` | Registration, password hashing, JWT validation, current account status and roles, controlled admin bootstrap |
+| `vendor` and `catalog` | Vendor applications and decisions, car ownership, approval, pricing and public search |
+| `servicing` | Vendor service calendar, offered slots, prices and overlap checks for a single bay |
+| `booking` | Hold invariants, car-day inventory including vendor blocks, slot claims, lifecycle and booking history |
+| `payment` | Gateway adapter, checkout order intents, signature verification, event inbox, payment facts and reconciliation |
+| `review` and `notification` | One review per completed booking, moderation and durable in-app booking updates |
+| `admin` and `reporting` | Admin commands through feature services, audit records, scoped paginated read models and aggregate queries |
+
+The React client uses Router for customer, vendor and admin screens, TanStack Query for server data and Recharts for aggregate DTOs. Feature forms share accessible shadcn/ui components and Tailwind styles. Re-fetch availability on conflict and booking status after checkout. An interrupted checkout can resume from booking history.
+
+## Authentication, configuration and reads
+
+- Registration grants CUSTOMER. Vendor approval adds VENDOR. Provision the first ADMIN through a one-time, operator-controlled bootstrap using runtime secrets. Audit privileged changes. Spring Security checks an allow-listed JWT algorithm, signature, issuer, audience and expiry. Use adaptive password hashing such as BCrypt.
+- For the MVP, issue a 15-minute bearer access token kept in browser memory. A reload or expiry requires login again. Logout discards the token. Protected requests resolve the current account status and roles in MySQL, so a disable or role change takes effect on the next request. Vendor services additionally scope queries to the owner's vendor ID.
+- Use HTTPS for shared environments, an explicit frontend origin allow-list and DTO validation at the HTTP boundary. Only the webhook route accepts Razorpay's signature as its credential. Configure database and Redis connections, JWT signing material, Razorpay test key/secret, a distinct webhook secret and allowed origins through the environment. Validate Test Mode configuration at startup. Inject `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` separately. Reject missing secrets and live-mode credentials. Checkout receives only the test key ID and order fields.
+- Use Spring Data JPA projections and explicit fetch plans. Disable Open Session in View. Page root IDs before fetching a to-many collection, or return an aggregate projection. Measure SQL queries with both one and twenty rows. Cache only public filter options such as cities and makes for a short TTL (initially 60 seconds). Invalidate after catalog changes commit. Visibility, quotes, availability and payments read MySQL.
+- Redis rate-limits login, signup and hold attempts by suitable IP/account keys with expirations. If Redis is unavailable, use a bounded in-process limiter for the single-instance demo and read filter options from MySQL. A MySQL outage returns a retryable service error.
+
+## One inventory transaction
+
+Use short Spring service transactions with InnoDB and READ COMMITTED. For an inventory operation, lock the car or slot by primary key with `SELECT ... FOR UPDATE`, then any affected bookings in ascending ID order, then the local payment order and payment if required. A slot-definition change takes the vendor row first to serialize overlapping schedule edits, then the slot. A webhook worker may lock its own inbox row before this sequence. Other paths never wait for inbox rows while holding a resource lock. [InnoDB locking reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)
+
+1. Resolve the authenticated customer and an existing request key. Under the resource lock, check ownership/eligibility as applicable, approval, active status, dates and current rate. Re-read database UTC time after acquiring contended locks. Expire overdue holds for this resource and delete just their claims.
+2. For a fresh request, create the PENDING booking, store the agreed price and set `expiresAt = databaseNow + 15 minutes`. Insert every date in ascending order for a rental, or one slot claim for a service booking. Include the in-app notification in the commit. A vendor maintenance block uses the same car lock and car-day key.
+3. A duplicate inventory key or occupied interval rolls back the entire new booking. Return `409 RESOURCE_UNAVAILABLE`. The primary key protects the date even if a code path omits its application check. Requests for different cars can proceed independently.
+4. A repeated customer request key with identical normalized input returns the original booking. A different payload under that key conflicts. If two inserts race on that key, roll back the loser and read the winner in a fresh transaction. Retry a deadlock victim a bounded number of times with jitter in a fresh transaction. Return a retryable error if contention persists.
+
+For example, one customer asks for 10–12 March and another for 11–13 March. Both need the row for 11 March. The first commit owns it. The other transaction cannot leave a booking or a stray claim for 12 March. A booking from 12 to 13 March can still succeed if the 12th is free.
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> CONFIRMED : eligible verified capture
+    PENDING --> CANCELLED : owner cancels
+    PENDING --> EXPIRED : deadline reached
+    CONFIRMED --> CANCELLED : owner cancels before start
+    CONFIRMED --> COMPLETED : scheduled end reached
+    EXPIRED --> [*]
+    CANCELLED --> [*]
+    COMPLETED --> [*]
+```
+
+An expiry/completion job scans indexed candidates about once a minute. Read candidate IDs without holding locks, then process each under the resource-first protocol. Recheck the state and DB clock. Change the state, release exactly that booking's claims and write its notification in one commit. Cancellation uses the same protocol. A paid cancellation also opens a refund case in that commit. At exact expiry, an attempted cancellation or capture materializes EXPIRED. Return the decision after the transaction commits so a mapped HTTP conflict cannot roll back cleanup. Availability reads ignore overdue holds. On restart the worker scans overdue candidates again.
+
+## Checkout across the provider boundary
+
+1. Lock the resource and booking, authorize the owner and recheck the deadline. Insert one local order intent with a unique booking ID, stable receipt and expected amount/currency. Commit. Only the request that inserted the intent makes the outbound create-order call. Concurrent callers can poll.
+2. Send the server snapshot to Razorpay in Test Mode. Validate its response and store the provider order ID in a second short transaction. Return checkout fields only for a still-eligible hold. If a timeout or crash makes the outcome uncertain, keep the intent, reconcile against the provider by receipt and verify the amount/currency. A stale creating intent also enters reconciliation. Reuse the matched order. An unresolved intent has no automatic second create call. [Razorpay Orders API](https://razorpay.com/docs/api/orders/create/)
+3. Checkout's browser callback triggers a status refresh. The customer can close the tab and the backend can still process payment.
+
+## Webhook receipt and processing
+
+```mermaid
+sequenceDiagram
+    participant R as Razorpay
+    participant A as API
+    participant D as MySQL
+    participant W as Inbox worker
+    R->>A: Raw bytes, signature, event ID
+    A->>A: Verify HMAC before parsing
+    A->>D: Commit verified event and replay fields
+    A-->>R: 204 after durable receipt
+    W->>D: Lock event, resource, booking and payment records
+    W->>D: Commit payment decision and event outcome together
+```
+
+Verify `X-Razorpay-Signature` as HMAC-SHA256 over the exact request bytes with the webhook secret using constant-time comparison. Require `X-Razorpay-Event-Id`. Reject invalid signatures before parsing or storing payload fields. Keep a digest and the minimal normalized fields needed for replay. A repeated ID with the same digest is an acknowledged duplicate. Flag a different digest under the same ID as an integrity incident and preserve the original. Acknowledge only a durable receipt. If inbox storage fails, return a retryable failure. [Razorpay webhook validation and event ordering](https://razorpay.com/docs/webhooks/validate-test/)
+
+| Verified input or condition | Worker decision under lock |
+| --- | --- |
+| `payment.captured` for a known order | Match the provider order ID, payment ID, expected integer amount and currency to the local order/booking. Require `status=captured` and `captured=true`. Apply once only if the hold is PENDING, its claims still belong to it and database time is strictly before expiry. Commit CONFIRMED, the applied payment, notification and processed event together. |
+| Replayed capture or unordered events | Recognize an already applied payment before testing the current booking state. A repeated capture has one financial effect. An authorization, failure or `order.paid` alone cannot confirm or reverse a capture. A second distinct capture for one order opens a case. |
+| Callback arrives before the local order ID is attached | Keep the verified event DEFERRED, retry with backoff after correlation and flag unresolved events for admin review. A crash after the HTTP acknowledgment is recoverable from the inbox. |
+| Wrong amount, currency, payment/order identity or missing claims | Retain the observed facts and open a review case. Leave the booking unconfirmed. Investigate an unknown order against the test account before linking it. |
+| Captured after expiry or cancellation | Record the capture as unapplied. Expire an overdue PENDING hold and release its claims atomically. Open one refund-review case, even if the inventory has already been sold to someone else. |
+
+The admin checks existing refunds in the test dashboard before issuing a manual refund and records the provider reference on the case. Recovering an order mapping requeues the verified event through the same guards. Resolving a case never directly confirms a booking. Keep card/payment instrument data and raw event bodies out of application storage and logs. [Razorpay payment fields](https://razorpay.com/docs/api/payments/entity/)
+
+## Runtime and evidence
+
+Compose will run the frontend, API, MySQL 8.4 and Redis with health checks and a persistent database volume. Flyway owns DDL. Hibernate validates the schema on startup. Keep database/cache ports private in a shared deployment. Expose a minimal readiness check, redacted request IDs and counts of expired holds and open payment cases. Track the age of the oldest unprocessed event because worker delay can consume the balance of a valid hold. JUnit/Mockito cover individual decisions. Testcontainers verifies MySQL constraints and transactions, including restart and rollback scenarios.

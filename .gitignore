@@ -1,0 +1,64 @@
+# Java, Maven and test output
+target/
+*.class
+*.jar
+*.war
+!**/.mvn/wrapper/maven-wrapper.jar
+.m2/
+hs_err_pid*
+replay_pid*
+
+# Node, Vite and frontend test output
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+npm-debug.log*
+
+# Local configuration and credentials
+.env
+.env.*
+*.env
+!.env.example
+!.env.template
+!.env.*.example
+!*.env.example
+application-local.yml
+application-local.yaml
+application-local.properties
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# Docker and local persistent data
+.docker/config.json
+compose.override.yml
+compose.override.yaml
+docker-compose.override.yml
+docker-compose.override.yaml
+/docker-data/
+/.local-data/
+/infra/volumes/
+dump.rdb
+appendonlydir/
+
+# Editor, OS and runtime output
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db
+*.log
+logs/
+
+# Local dependency cache
+.npm-cache/

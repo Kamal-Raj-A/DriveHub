@@ -1,0 +1,120 @@
+# Planned REST contract
+
+Base path `/api/v1`. The infrastructure health route is implemented. The business routes below are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+
+Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
+
+## Infrastructure
+
+`GET /api/v1/health` is public. It returns `200 {"status":"UP"}` when the API and its infrastructure are healthy, or `503` with a status value otherwise. It omits component details. OpenAPI JSON and Swagger UI are enabled by the development profile.
+
+## Identity and public catalog
+
+| Method and path | Access | Request and success response |
+| --- | --- | --- |
+| `POST /auth/register` | Public | `{displayName,email,password}` → `201 UserView` with CUSTOMER role. |
+| `POST /auth/login` | Public | `{email,password}` → `200 {accessToken,expiresAt,user}`. Invalid credentials return a generic authentication error. |
+| `GET /me` | Signed in | `200 UserView` with current roles and vendor application status. Logout clears the in-memory token in the client. |
+| `POST /me/vendor-application` | Customer | `{businessName,city}` → `201 VendorApplication` (PENDING). One application per owner. |
+| `GET /me/vendor-application` | Customer | `200 VendorApplication` including the decision or `404` if absent. |
+| `GET /cars/filters` | Public | `200 {cities,makes,transmissions}` for catalog controls. |
+| `GET /cars` | Public | Filters `city,make,seats,transmission,minDailyRateMinor,maxDailyRateMinor,startDate,endDate`. Date filters must be paired. `200` page of CarSummary. |
+| `GET /cars/{id}` | Public | `200 CarDetail` with vendor display name, published specifications and current rate. |
+| `GET /cars/{id}/availability` | Public | Required `startDate,endDate` → `200 {carId,startDate,endDate,available,quoteMinor,currency}`. A quote describes the current rate. Creation rechecks under lock. |
+| `GET /service-slots` | Public | Filter by `vendorId,city,from,to`. `200` page of eligible slot IDs, label, vendor, start/end instants and price. |
+| `GET /cars/{id}/reviews`, `GET /vendors/{id}/reviews` | Public | `200` page of published reviews. The vendor feed can include both rentals and service appointments. |
+
+## Customer bookings, checkout and reviews
+
+| Method and path | Input | Success and business outcomes |
+| --- | --- | --- |
+| `POST /me/bookings/rentals` | `Idempotency-Key` header and `{carId,startDate,endDate}` | `201 BookingView` for a new PENDING hold, `200` for a replay, `409` for an occupied/blocked day. |
+| `POST /me/bookings/services` | `Idempotency-Key` and `{slotId}` | Same result contract. One active claim per slot. |
+| `GET /me/bookings`, `GET /me/bookings/{id}` | Optional `status,kind` on list | `200` page or BookingView. The detail includes payment progress, deadline and cancellation eligibility. An overdue PENDING hold is displayed as EXPIRED. |
+| `PUT /me/bookings/{id}/cancellation` | Empty body | `200 BookingView` for cancellation or repeat cancellation. A paid cancellation includes a refund-review indicator. An expired hold or a confirmed booking past its cutoff returns `409`. |
+| `POST /me/bookings/{id}/payment-order` | Empty body | `201` on creation or `200` for an existing usable order. Fields are `providerOrderId,keyId,amountMinor,currency,expiresAt`. `202` with status and retry delay for an in-flight/ambiguous intent. An ineligible or expired booking returns `409`. |
+| `POST /me/bookings/{id}/review` | `{rating,text}` | `201 ReviewView` awaiting moderation. Duplicate review or ineligible booking returns `409`. |
+| `GET /me/notifications`, `PUT /me/notifications/{id}/read` | Page or empty body | `200` notification page or `204` after idempotently marking an owned item read. |
+
+Scope `Idempotency-Key` to the authenticated customer across both hold routes. Use 1–64 ASCII characters. Store a hash of the normalized booking kind, resource and dates alongside the booking. Repeat the same key after a connection loss to receive the same booking ID and its current state. Different input under the same key returns `409 IDEMPOTENCY_KEY_REUSED`. An inventory conflict rolls back the attempted create. The payment-order route itself uses the one-order-per-booking key. The browser can poll booking detail and repeat the order request for checkout fields.
+
+### Example rental
+
+The client submits this DTO to `POST /me/bookings/rentals` with an opaque `Idempotency-Key`.
+
+```json
+{"carId":"42","startDate":"2027-03-10","endDate":"2027-03-12"}
+```
+
+A new hold at a daily rate of ₹1,500 returns `201`. The customer pays for two days. Pickup and return are local midnights in `Asia/Kolkata`.
+
+```json
+{
+  "id": "907",
+  "kind": "RENTAL",
+  "status": "PENDING",
+  "carId": "42",
+  "startDate": "2027-03-10",
+  "endDate": "2027-03-12",
+  "unitPriceMinor": 150000,
+  "quantity": 2,
+  "totalMinor": 300000,
+  "currency": "INR",
+  "createdAt": "2027-03-01T09:00:00Z",
+  "expiresAt": "2027-03-01T09:15:00Z",
+  "paymentStatus": "NOT_STARTED",
+  "canCancel": true
+}
+```
+
+A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived payment states for the customer are NOT_STARTED, PROCESSING, ORDER_READY, CAPTURED and UNDER_REVIEW. Read `status` for the booking decision. A cancelled booking may still have money under review.
+
+## Vendor operations
+
+| Method and path | Request and result |
+| --- | --- |
+| `GET /vendor/cars`, `POST /vendor/cars` | Page owned cars or submit `{registration,make,model,city,seats,transmission,dailyRateMinor}` → `201` PENDING listing. |
+| `GET /vendor/cars/{id}`, `PATCH /vendor/cars/{id}` | Inspect or update allowed listing fields including price and `active`. Material specification changes return it to PENDING. Price-only edits apply to new bookings. Withdrawal preserves existing agreements. |
+| `GET /vendor/cars/{id}/calendar` | `startDate,endDate` → days marked FREE, BLOCKED or BOOKED, including active holds. |
+| `POST /vendor/cars/{id}/blocks` | `{startDate,endDate,reason}` → `201` on blocking the entire range, `409` on collision. End date is exclusive. |
+| `DELETE /vendor/cars/{id}/blocks` | Query `startDate,endDate` → `204`. Remove vendor blocks in the range, leaving customer claims intact. |
+| `GET /vendor/service-slots`, `POST /vendor/service-slots` | Page owned slots or publish `{label,startsAt,endsAt,priceMinor}` → `201`. An overlap in the same vendor bay returns `409`. |
+| `PATCH /vendor/service-slots/{id}` | Update label, price, time or `offered` under schedule checks. Reject a time change after a booking has referenced the slot or withdrawal while claimed. `200 SlotView` or `409`. |
+| `GET /vendor/bookings`, `GET /vendor/bookings/{id}` | Filter owned resources' bookings by `kind,status,carId,slotId`. Return a page or detail with operational fields. |
+| `GET /vendor/earnings` | `from,to` UTC instants bound an end-time period `[from,to)`. Return `{currency,completedCount,grossEarnedMinor,byDay}` based on applied captures for completed bookings. |
+
+## Administration
+
+| Method and path | Request and result |
+| --- | --- |
+| `GET /admin/vendors`, `PUT /admin/vendors/{id}/decision` | Page by approval state or submit `{decision,reason}` with APPROVED/REJECTED. Approval grants the vendor role in the same transaction. |
+| `GET /admin/cars`, `PUT /admin/cars/{id}/decision` | Page listings or approve/reject a submitted listing with the same decision DTO. |
+| `GET /admin/users`, `PATCH /admin/users/{id}/status` | Page users or submit `{status,reason}` with ACTIVE/DISABLED. Return a sanitized user view. |
+| `GET /admin/bookings`, `GET /admin/bookings/{id}` | Page/filter by state, resource kind or vendor, or inspect a booking and its timeline. |
+| `GET /admin/payments`, `GET /admin/payment-cases` | Page observed payments or cases. Filter by order, booking or state. Return references, amount, currency and disposition. |
+| `POST /admin/payment-cases/{id}/reconcile` | `202` to retry provider correlation using the stored receipt/identifiers. A recovered mapping requeues verified events. |
+| `PUT /admin/payment-cases/{id}/resolution` | `{outcome,reference,note}` → `200` audited case. A manual test refund requires a provider reference. Replaying the same resolution is safe. |
+| `GET /admin/reviews`, `PUT /admin/reviews/{id}/moderation` | Page by moderation state or submit `{state,reason}` with PUBLISHED/HIDDEN. |
+| `GET /admin/dashboard` | `from,to` → booking counts by state, applied captured amounts, open payment cases and pending approvals. Use transaction facts and label time windows. |
+
+Admin decision writes return the updated DTO with `200` unless specified. Use projections to limit customer and vendor personal information to what each operation needs.
+
+## Razorpay webhook and errors
+
+`POST /api/v1/webhooks/razorpay` accepts the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`. Authenticate with the dedicated Test Mode webhook secret. Return `204` after committing a verified event to the replayable inbox or recognizing a durable duplicate. Record a conflicting digest as a case and preserve the first event. Return `400` for a missing event ID or malformed signed payload, `401` for an invalid/missing signature and `503` for temporary storage failure. The worker checks the captured payment entity against the stored order and booking. There is no browser confirmation endpoint. [Webhook decision table](ARCHITECTURE.md)
+
+Use `application/problem+json` for application errors. Include a correlation ID and allow-listed field errors for invalid DTOs. An inventory conflict can return the following body.
+
+```json
+{"status":409,"title":"Dates unavailable","code":"RESOURCE_UNAVAILABLE","detail":"One or more selected days are occupied.","requestId":"req-18"}
+```
+
+| HTTP | Stable meaning |
+| --- | --- |
+| 400 | `VALIDATION_ERROR` for missing keys, invalid ranges, illegal field values or unsupported filters |
+| 401 / 403 | `UNAUTHENTICATED` for missing/invalid authentication. `FORBIDDEN` for insufficient role or a disabled account. |
+| 404 | `RESOURCE_NOT_FOUND` for an unknown resource or one outside the caller's ownership/visibility |
+| 409 | `RESOURCE_UNAVAILABLE`, `IDEMPOTENCY_KEY_REUSED`, `HOLD_EXPIRED` or `INVALID_STATE`. A new selection uses a new booking key. |
+| 429 / 503 | `RATE_LIMITED` with `Retry-After`, or `TEMPORARILY_UNAVAILABLE` when required storage is unavailable or bounded transaction retries are exhausted |
+
+Publish generated OpenAPI at `/v3/api-docs` and Swagger UI in the development profile when the API is implemented.

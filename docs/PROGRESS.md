@@ -1,0 +1,100 @@
+# Development progress
+
+**11 December 2026 · Phase 1 design complete.** The workspace was empty at inspection, including hidden entries. It had no project-level `.git` directory or Maven Wrapper. The deliverables in this phase are Markdown documentation and `.gitignore`. This section preserves the original inspection. The Phase 2 section records the updated environment and implementation evidence.
+
+Phase 1 verification covered the nine-file inventory, relative document links, three JSON examples and four Mermaid source blocks. Git checked 34 representative paths in an isolated temporary repository. All 16 expected exclusions and all 18 expected trackable paths matched.
+
+## Phase 1 environment verification
+
+Checks ran in PowerShell on Windows 11. A version on PATH establishes that the command is callable. Docker-based testing also needs a responding server.
+
+| Check | Observed | Consequence |
+| --- | --- | --- |
+| `java -version` and `javac -version` | Oracle Java 26 and javac 26. Standard JDK locations checked contained JDK 17 and 26. JDK 21 was not found there. | Select a Java 21 JDK for shell, IDE and build. The documented Boot 3.5.16 compatibility range ends at Java 25. [Spring Boot requirements](https://docs.spring.io/spring-boot/3.5/system-requirements.html) |
+| `mvn -version` | Maven 3.9.16 uses Oracle Java 17.0.17. It also printed an access-denied warning in this restricted shell. Project wrapper absent. | Maven itself is available. Its current compiler cannot build a Java 21 project. Select JDK 21, then add a pinned wrapper in the approved scaffold. |
+| `node --version` | v22.18.0 | Meets the current Vite Node 22.12+ requirement. Pin a compatible Vite version and commit the npm lockfile. [Vite requirements](https://vite.dev/guide/) |
+| `npm --version` and `npm.cmd --version` | Both reported 10.9.3. The PowerShell launcher warned about access to the user-level npm location. `npm.cmd` returned cleanly. | Use `npm.cmd` in this shell. Dependency installation and the frontend build remain untested. |
+| `git --version` | 2.50.1.windows.1. No `.git` in the project root. | Git is available. No repository initialization is needed for the design review. |
+| Docker CLI and Engine | The CLI was absent from PATH and the standard Desktop CLI locations checked. No standard Windows Docker service was visible. | Engine connectivity is unverified. Local Compose startup and MySQL Testcontainers runs are blocked from this shell. |
+| Docker Compose | The `docker compose` command was unavailable. Standalone `docker-compose` was also absent from PATH. | Verify the Compose v2 plugin once a Docker CLI/engine is available. |
+| MySQL 8.4, Redis and Razorpay | The design uses containers for both data stores. No service connection, gateway account, secret or webhook endpoint was tested. | Verify containers during scaffolding. Arrange an approved Test Mode endpoint before the payment milestone. |
+
+### Prerequisites identified during Phase 1
+
+1. Select an available JDK 21 or obtain approval to provision one. Verify `java -version`, `javac -version` and `mvn -version` all identify Java 21. Once the wrapper exists, verify `.\mvnw.cmd -version` from `backend/`.
+2. Make an approved Docker-capable environment available. Use `docker version` to verify both client and server and `docker compose version` to verify Compose v2. Then exercise a clean MySQL migration and Redis ping during the approved scaffold.
+3. For the payment phase, arrange Test Mode key material privately and a Razorpay-reachable HTTPS webhook URL. CI should use independently signed disposable fixtures. Record the real test-mode checkout/delivery separately.
+
+## Phase 2 · Project scaffolding and infrastructure
+
+| Check | Verified on 11 December 2026 |
+| --- | --- |
+| Java and build tools | Temurin JDK and javac 21.0.13.1 after setting the shell session's Java path. Maven Wrapper 3.3.4 uses Maven 3.9.16 on Java 21. Node 22.18.0 with npm 11.5.2 on the unrestricted host and 10.9.3 in the restricted shell. Git 2.50.1.windows.1. |
+| Local containers | Docker Engine 29.10.1 and Compose 5.8.1. MySQL 8.4.13 passed an authenticated query. Redis 7.4.7 returned PONG. Both Compose services reported healthy. Existing software was listening on 3306, so the ignored local environment file uses 3307. Redis uses 6379. |
+| Flyway and Spring Boot | Applied V1 to empty Compose and Testcontainers schemas. The local history row marks version 1 successful and the migration created 15 application tables. The Boot-managed Flyway emits a MySQL 8.4 version-support warning. Both real executions succeeded. Hibernate uses schema validation. |
+| HTTP and browser | Direct and proxied health, Swagger UI, OpenAPI JSON and the landing page returned HTTP 200. Headless Chrome displayed API connected after a real response, retried successfully and fit a 360 px viewport. |
+| Backend checks | Maven Wrapper verify passed with two Testcontainers tests and zero failures or skips. Coverage includes health, documentation, denied routes and database uniqueness for car days and slot claims. |
+| Frontend checks | Clean npm ci, ESLint, TypeScript checking and the Vite production build passed. |
+| CI | GitHub Actions workflow configured for both projects. Remote execution is pending. |
+
+- [x] Initialize Git locally. Add the environment template, localhost-only Compose services and named volumes.
+- [x] Add backend feature boundaries, environment profiles, controlled endpoint exposure, exception handling and a baseline migration.
+- [x] Add the frontend layout, development API status, npm lockfile and build checks.
+- [x] Validate Compose, build and test both projects and document local startup.
+
+## Development checklist
+
+### 1 · Architecture and project foundation
+
+- [x] Inspect the workspace and inventory the tools with local version commands and discovery checks.
+- [x] Document scope, decisions, roles, resource ownership, risks and acceptance criteria.
+- [x] Design schema, REST contract, booking state transitions and Razorpay event recovery.
+- [x] Add persistent engineering instructions, overview, ignore rules and a seven-day delivery plan.
+
+### 3 · Authentication and authorization
+
+- [ ] Register/login, hash passwords, verify JWTs and apply current account status/role checks.
+- [ ] Exercise wrong-role, cross-owner and disabled-account cases. Bootstrap the initial admin privately.
+
+### 4 · Catalog and vendor management
+
+- [ ] Approve vendor and car, manage owned listings and prices, and search with filters and exclusive-end dates.
+- [ ] Verify that unapproved/withdrawn listings are hidden and existing booking prices survive a rate change.
+
+### 5 · Concurrency-safe rental bookings
+
+- [ ] Create PENDING holds and vendor blocks through the same car-day key. Test two competing claims, an overlap in the middle of a range and two adjacent ranges on separate DB connections.
+- [ ] Verify same-key retry, changed-payload conflict, partial-insert rollback and zero stray rows.
+- [ ] Exercise exact expiry, lazy cleanup, cancellation and completion. Stop/restart the worker and rebook while overdue cleanup is pending.
+
+### 6 · Razorpay payments
+
+- [ ] Create a Test Mode order once per booking, verify the raw webhook body and commit a replayable inbox record.
+- [ ] Exercise altered body, missing signature, wrong amount/currency/order, authorized-only, duplicate IDs and distinct events for one payment.
+- [ ] Exercise capture across checkout timeout, event before order mapping, late/second capture and expiry/cancellation racing a capture. Inspect applied payments, released claims and refund cases.
+- [ ] Record one end-to-end Test Mode capture through a reachable webhook after the browser tab closes.
+
+### 7 · Service-slot bookings
+
+- [ ] Publish non-overlapping vendor slots and apply the shared payment/lifecycle rules.
+- [ ] With independent MySQL connections, show one winner per slot and successful rebooking after release.
+
+### 8 · Role-based web application
+
+- [ ] Complete customer registration/login, vendor application, search, checkout, authoritative status, cancellations and review screens.
+- [ ] Complete vendor inventory, calendar, booking and earnings screens and admin approvals, payments, moderation and dashboard.
+- [ ] Test keyboard access, narrow screens, empty results, validation, conflicts and checkout recovery after login.
+
+### 9 · Reviews, caching, rate limiting and notifications
+
+- [ ] Enforce one review per completed booking, moderate visibility and show one in-app notice per transition.
+- [ ] Cache public filter options, enforce rate limits and prove that loss of Redis cannot double-book inventory.
+
+### 10 · Verification, delivery and documentation
+
+- [ ] Run JUnit 5/Mockito and MySQL 8.4 Testcontainers through the wrapper, including migrations, bounded list queries and contention.
+- [ ] Run frontend lint/typecheck/build and validate Compose startup, persistent storage and environment-based configuration.
+- [ ] Add GitHub Actions CI for backend/frontend checks, update launch/recovery instructions and record actual results.
+- [ ] Demonstrate each role using application-created records. Rehearse the booking race, replay and late capture with redacted evidence.
+
+Record the date, command or scenario, observed result and any open issue when checking an implementation item. The [seven-day plan](IMPLEMENTATION_PLAN.md) sets the order and the [requirements](SRS.md) define acceptance.
