@@ -33,7 +33,7 @@ class BookingController {
     View cancel(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
         View result = lifecycle.cancel(user.id(),id);
         if (result.status() == Status.EXPIRED) throw new IdentityFailure(HttpStatus.CONFLICT,"HOLD_EXPIRED","The reservation has expired.");
-        if (result.status() != Status.CANCELLED) throw new IdentityFailure(HttpStatus.CONFLICT,"INVALID_STATE","Only unpaid holds can be cancelled.");
+        if (result.status() != Status.CANCELLED) throw new IdentityFailure(HttpStatus.CONFLICT,"INVALID_STATE","This reservation is past its cancellation cutoff.");
         return result;
     }
 

@@ -12,10 +12,12 @@ public class RentalLifecycle {
     private final JdbcClient jdbc;
     private final BookingQueries queries;
     private final Clock clock;
-    RentalLifecycle(JdbcClient jdbc, BookingQueries queries, Clock clock) {
+    private final com.drivehub.payment.PaymentCases paymentCases;
+    RentalLifecycle(JdbcClient jdbc, BookingQueries queries, Clock clock, com.drivehub.payment.PaymentCases paymentCases) {
         this.jdbc = jdbc;
         this.queries = queries;
         this.clock = clock;
+        this.paymentCases = paymentCases;
     }
 
     void lockCar(long car) {
@@ -86,6 +88,18 @@ public class RentalLifecycle {
                 }).single();
     }
 
+    // Caller holds the car, booking and financial locks and has validated provider capture evidence.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean confirmBeforeDeadline(long id) {
+        int updated=jdbc.sql("""
+                UPDATE bookings SET status='CONFIRMED',updated_at=UTC_TIMESTAMP(6)
+                WHERE id=? AND status='PENDING' AND expires_at>UTC_TIMESTAMP(6)
+                """).param(id).update();
+        if(updated==1) recordTransition(id);
+        else settleLockedBooking(id);
+        return updated==1;
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     void settleCandidate(long car, long id) {
         lockCar(car);
@@ -97,7 +111,10 @@ public class RentalLifecycle {
         var access = new BookingQueries.Access(BookingQueries.Scope.CUSTOMER, customer);
         var original = queries.detail(access, id);
         lockCar(Long.parseLong(original.carId()));
-        if (settleLockedBooking(id) == Status.PENDING) {
+        Status state=settleLockedBooking(id);
+        boolean beforeStart=state==Status.CONFIRMED && jdbc.sql("SELECT starts_at>UTC_TIMESTAMP(6) FROM bookings WHERE id=?")
+                .param(id).query(Boolean.class).single();
+        if (state==Status.PENDING || beforeStart && paymentCases.requestRefund(id)) {
             release(id, Status.CANCELLED);
         }
         return queries.detail(access,id);

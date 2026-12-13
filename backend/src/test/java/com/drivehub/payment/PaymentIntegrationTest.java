@@ -1,0 +1,318 @@
+package com.drivehub.payment;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import com.fasterxml.jackson.databind.*;
+import com.drivehub.booking.RentalLifecycle;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.IntFunction;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.test.context.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.*;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.junit.jupiter.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+class PaymentIntegrationTest {
+    @Container static final MySQLContainer<?> MYSQL=new MySQLContainer<>("mysql:8.4").withCommand("--log-bin-trust-function-creators=1");
+    static final String SECRET=UUID.randomUUID().toString(), WEBHOOK=UUID.randomUUID().toString();
+    @DynamicPropertySource static void setup(DynamicPropertyRegistry p) {
+        p.add("spring.datasource.url",MYSQL::getJdbcUrl);p.add("spring.datasource.username",MYSQL::getUsername);
+        p.add("spring.datasource.password",MYSQL::getPassword);
+        var key=new byte[48];new java.security.SecureRandom().nextBytes(key);
+        p.add("JWT_SIGNING_SECRET",()->Base64.getEncoder().encodeToString(key));
+        p.add("spring.data.redis.password",()->"");p.add("spring.data.redis.port",()->1);
+        p.add("drivehub.payments.razorpay.enabled",()->true);
+        p.add("drivehub.payments.razorpay.key-id",()->"rzp_test_fixture");
+        p.add("drivehub.payments.razorpay.key-secret",()->SECRET);
+        p.add("drivehub.payments.razorpay.webhook-secret",()->WEBHOOK);
+        p.add("drivehub.payments.sweep-ms",()->3600000);
+    }
+    @MockitoBean PaymentGateway gateway;
+    @Autowired JdbcTemplate db;
+    @Autowired ObjectMapper json;
+    @Autowired MockMvc mvc;
+    @Autowired JwtEncoder signer;
+    @Autowired PaymentRecovery recovery;
+    @Autowired CaptureLedger ledger;
+    @Autowired RentalLifecycle rentals;
+    @Autowired org.springframework.transaction.PlatformTransactionManager manager;
+
+    record Actor(long id,String token) {}
+    record Response(int status,JsonNode body) {}
+    Actor buyer,vendor,other;
+    long car,booking;
+    String provider,payment;
+    String url() {return "/api/v1/me/bookings/"+booking;}
+    long num(String sql,Object...args) {return db.queryForObject(sql,Long.class,args);}
+    String state() {return db.queryForObject("SELECT status FROM bookings WHERE id=?",String.class,booking);}
+    Actor actor(String role) {
+        String email=UUID.randomUUID()+"@example.invalid";
+        db.update("INSERT INTO users(email_normalized,display_name,password_hash,status,created_at,updated_at) VALUES (?,'Fixture','unused','ACTIVE',UTC_TIMESTAMP(),UTC_TIMESTAMP())",email);
+        long id=num("SELECT id FROM users WHERE email_normalized=?",email);
+        db.update("INSERT INTO user_roles VALUES (?,?)",id,role);
+        var now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        var claims=JwtClaimsSet.builder().issuer("https://drivehub.local").audience(List.of("drivehub-api"))
+                .subject(""+id).issuedAt(now).expiresAt(now.plusSeconds(900)).build();
+        return new Actor(id,signer.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),claims)).getTokenValue());
+    }
+    Response call(Actor who,MockHttpServletRequestBuilder req,Object body) throws Exception {
+        if(who!=null) req.header("Authorization","Bearer "+who.token);
+        if(body!=null) req.contentType("application/json").content(json.writeValueAsBytes(body));
+        var r=mvc.perform(req).andReturn().getResponse();
+        return new Response(r.getStatus(),json.readTree(r.getContentAsByteArray()));
+    }
+    long hold(Actor who) throws Exception {
+        var start=LocalDate.now(ZoneOffset.UTC).plusDays(30);
+        var r=call(who,post("/api/v1/me/bookings/rentals").header("Idempotency-Key",UUID.randomUUID().toString()),
+                Map.of("carId",car,"startDate",start,"endDate",start.plusDays(2)));
+        assertThat(r.status).isEqualTo(201);return r.body.path("id").asLong();
+    }
+    @BeforeEach void fixture() throws Exception {
+        buyer=actor("CUSTOMER");other=actor("CUSTOMER");vendor=actor("VENDOR");
+        db.update("INSERT INTO vendors(owner_user_id,business_name,city,approval_status) VALUES (?,'Fleet','Pune','APPROVED')",vendor.id);
+        long v=num("SELECT id FROM vendors WHERE owner_user_id=?",vendor.id);
+        String reg=UUID.randomUUID().toString().substring(0,20);
+        db.update("""
+                INSERT INTO cars(vendor_id,registration_normalized,make,model,city,seats,transmission,daily_rate_minor,approval_status,active)
+                VALUES (?,?,'Test','Rental','Pune',4,'MANUAL',12500,'APPROVED',TRUE)
+                """,v,reg);
+        car=num("SELECT id FROM cars WHERE registration_normalized=?",reg);booking=hold(buyer);
+        provider="order_Test"+booking;payment="pay_Test"+booking;
+        when(gateway.create(anyString(),anyLong())).thenAnswer(i->{
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            return new PaymentGateway.Order(provider,i.getArgument(0),i.getArgument(1),"INR");
+        });
+    }
+    Response order() throws Exception {return call(buyer,post(url()+"/payment-order"),null);}
+    void ready() throws Exception {assertThat(order().status).isEqualTo(201);}
+    PaymentGateway.Evidence capture() {return new PaymentGateway.Evidence(payment,provider,25000,"INR","captured",true);}
+    static String sign(String key,byte[] bytes) throws Exception {
+        Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
+        return HexFormat.of().formatHex(mac.doFinal(bytes));
+    }
+    byte[] payload(String type,PaymentGateway.Evidence e) throws Exception {
+        var fields=Map.of("id",e.id(),"order_id",e.order(),"amount",e.amount(),"currency",e.currency(),"captured",e.captured(),"status",e.status());
+        return json.writeValueAsBytes(Map.of("event",type,"payload",Map.of("payment",Map.of("entity",fields))));
+    }
+    int webhook(String event,byte[] bytes,String signature) throws Exception {
+        var req=post("/api/v1/webhooks/razorpay").header("x-razorpay-event-id",event)
+                .contentType("application/json").content(bytes);
+        if(signature!=null) req.header("X-Razorpay-Signature",signature);
+        return mvc.perform(req).andReturn().getResponse().getStatus();
+    }
+    int send(String event,String type,PaymentGateway.Evidence e) throws Exception {
+        byte[] bytes=payload(type,e);return webhook(event,bytes,sign(WEBHOOK,bytes));
+    }
+    Response callback(Actor who,String order,String signature) throws Exception {
+        return call(who,post(url()+"/payment-verification"),Map.of("razorpay_order_id",order,"razorpay_payment_id",payment,"razorpay_signature",signature));
+    }
+    String checkoutSign() throws Exception {return sign(SECRET,(provider+"|"+payment).getBytes(StandardCharsets.UTF_8));}
+    static <T> List<T> race(int count,IntFunction<Callable<T>> tasks) throws Exception {
+        var ready=new CountDownLatch(count);var start=new CountDownLatch(1);
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+            var work=new ArrayList<Future<T>>();
+            for(int n=0;n<count;n++){var task=tasks.apply(n);work.add(pool.submit(()->{ready.countDown();start.await(30,TimeUnit.SECONDS);return task.call();}));}
+            try {assertThat(ready.await(30,TimeUnit.SECONDS)).isTrue();} finally {start.countDown();}
+            var results=new ArrayList<T>();for(var job:work) results.add(job.get(45,TimeUnit.SECONDS));return results;
+        }
+    }
+    @Test void concurrentOrderCreationAndOwnership() throws Exception {
+        assertThat(call(other,post(url()+"/payment-order"),null).status).isEqualTo(404);
+        assertThat(call(vendor,post(url()+"/payment-order"),null).status).isEqualTo(403);
+        var results=race(10,i->()->order().status);
+        assertThat(results).allMatch(x->Set.of(200,201,202).contains(x));
+        assertThat(results.stream().filter(x->x==201).count()).isOne();
+        var replay=order();
+        assertThat(replay.status).isEqualTo(200);assertThat(replay.body.path("amountMinor").asLong()).isEqualTo(25000);
+        assertThat(replay.body.path("providerOrderId").asText()).isEqualTo(provider);
+        verify(gateway,times(1)).create(anyString(),eq(25000L));
+        assertThat(call(other,get("/api/v1/admin/payments"),null).status).isEqualTo(403);
+    }
+
+    @Test void uncertainCreateRecoveryAndMissedCallback() throws Exception {
+        when(gateway.create(anyString(),anyLong())).thenThrow(new PaymentGateway.Unavailable());
+        assertThat(order().status).isEqualTo(202);assertThat(order().status).isEqualTo(202);
+        String receipt=db.queryForObject("SELECT receipt FROM payment_orders WHERE booking_id=?",String.class,booking);
+        when(gateway.byReceipt(receipt)).thenReturn(List.of(new PaymentGateway.Order(provider,receipt,25000,"INR")));
+        when(gateway.payments(provider)).thenReturn(List.of(capture()));
+        db.update("UPDATE payment_orders SET next_check_at=UTC_TIMESTAMP(6) WHERE booking_id=?",booking);
+        recovery.recover(booking);
+        assertThat(state()).isEqualTo("CONFIRMED");
+        verify(gateway,times(1)).create(eq(receipt),eq(25000L));
+    }
+
+    @Test void signaturesBindingsAndUncapturedLookup() throws Exception {
+        ready();
+        var bytes=payload("payment.captured",capture());
+        assertThat(webhook("unsigned",bytes,null)).isEqualTo(401);
+        assertThat(webhook("altered",(" "+new String(bytes,StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8),sign(WEBHOOK,bytes))).isEqualTo(401);
+        assertThat(webhook("large",new byte[65537],"bad")).isEqualTo(413);
+        assertThat(callback(other,provider,checkoutSign()).status).isEqualTo(404);
+        assertThat(callback(buyer,provider,"bad").status).isEqualTo(401);
+        assertThat(callback(buyer,"order_wrong",checkoutSign()).status).isEqualTo(400);
+        var auth=new PaymentGateway.Evidence(payment,provider,25000,"INR","authorized",false);
+        when(gateway.payment(payment)).thenReturn(auth);
+        assertThat(callback(buyer,provider,checkoutSign()).body.path("disposition").asText()).isEqualTo("IGNORED");
+        assertThat(send("authorized"+booking,"payment.authorized",auth)).isEqualTo(204);
+        when(gateway.payment(payment)).thenReturn(new PaymentGateway.Evidence(payment,"order_wrong",25000,"INR","captured",true));
+        assertThat(callback(buyer,provider,checkoutSign()).status).isEqualTo(400);
+        assertThat(state()).isEqualTo("PENDING");
+    }
+
+    @Test void incorrectAmountsCurrencyAndUnknownOrderGoToReview() throws Exception {
+        ready();
+        for(var e:List.of(new PaymentGateway.Evidence(payment+"a",provider,25001,"INR","captured",true),
+                new PaymentGateway.Evidence(payment+"b",provider,25000,"USD","captured",true))) {
+            assertThat(send("evt"+e.id(),"payment.captured",e)).isEqualTo(204);
+        }
+        assertThat(state()).isEqualTo("PENDING");
+        assertThat(num("SELECT COUNT(*) FROM payment_cases c JOIN payment_orders o ON o.id=c.order_id WHERE o.booking_id=?",booking)).isEqualTo(2);
+        var unknown=new PaymentGateway.Evidence(payment+"u","order_Unmapped",25000,"INR","captured",true);
+        assertThat(send("unknown"+booking,"payment.captured",unknown)).isEqualTo(204);
+        assertThat(num("SELECT COUNT(*) FROM payment_cases WHERE event_id=? AND state='OPEN'","unknown"+booking)).isOne();
+    }
+
+    @Test void fiftyConcurrentDeliveries() throws Exception {
+        ready();
+        byte[] bytes=payload("payment.captured",capture());String sig=sign(WEBHOOK,bytes),event="repeat"+booking;
+        var responses=race(50,i->()->webhook(event,bytes,sig));
+        long ack=responses.stream().filter(s->s==204).count();
+        long effects=num("SELECT COUNT(*) FROM payments p JOIN payment_orders o ON o.id=p.applied_order_id WHERE o.booking_id=?",booking);
+        long rows=num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=?",payment);
+        long notices=num("SELECT COUNT(*) FROM notifications WHERE booking_id=? AND booking_status='CONFIRMED'",booking);
+        long claims=num("SELECT COUNT(*) FROM car_days WHERE booking_id=?",booking);
+        long unique=num("SELECT COUNT(DISTINCT rental_date) FROM car_days WHERE booking_id=?",booking);
+        long inbox=num("SELECT COUNT(*) FROM webhook_inbox WHERE event_id=? AND state='PROCESSED'",event);
+        System.out.printf("WEBHOOK_STRESS attempts=50 ack=%d unexpected=%d effects=%d payments=%d confirmedNotices=%d claims=%d duplicateDays=%d inbox=%d%n",
+                ack,50-ack,effects,rows,notices,claims,claims-unique,inbox);
+        assertThat(ack).isEqualTo(50);assertThat(effects).isOne();assertThat(rows).isOne();assertThat(notices).isOne();
+        assertThat(claims).isEqualTo(2);assertThat(unique).isEqualTo(2);assertThat(inbox).isOne();assertThat(state()).isEqualTo("CONFIRMED");
+    }
+
+    @Test void webhookAndCheckoutRaceThenFailureAndSecondCapture() throws Exception {
+        ready();when(gateway.payment(payment)).thenReturn(capture());
+        var result=race(9,i->()->i==0?callback(buyer,provider,checkoutSign()).status:send("distinct"+booking+"-"+i,"payment.captured",capture()));
+        assertThat(result).containsOnly(200,204);
+        assertThat(send("failed"+booking,"payment.failed",new PaymentGateway.Evidence(payment,provider,25000,"INR","failed",false))).isEqualTo(204);
+        assertThat(send("second"+booking,"payment.captured",new PaymentGateway.Evidence(payment+"other",provider,25000,"INR","captured",true))).isEqualTo(204);
+        assertThat(state()).isEqualTo("CONFIRMED");
+        assertThat(num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=? AND applied_order_id IS NOT NULL AND provider_status='captured'",payment)).isOne();
+        assertThat(num("SELECT COUNT(*) FROM payment_cases WHERE reason='SECOND_CAPTURE' AND event_id=?","second"+booking)).isOne();
+        assertThat(call(other,get("/api/v1/me/payments").param("bookingId",""+booking),null).body).isEmpty();
+        assertThat(call(vendor,get("/api/v1/vendor/bookings/"+booking),null).body.path("paymentStatus").asText()).isEqualTo("UNDER_REVIEW");
+    }
+
+    @Test void cancellationAndCaptureRacePreservesReplacement() throws Exception {
+        ready();
+        var r=race(2,i->()->i==0?call(buyer,put(url()+"/cancellation"),null).status:send("race"+booking,"payment.captured",capture()));
+        assertThat(r).containsExactlyInAnyOrder(200,204);
+        assertThat(state()).isEqualTo("CANCELLED");
+        long replacement=hold(other);
+        assertThat(send("late"+booking,"payment.captured",capture())).isEqualTo(204);
+        assertThat(num("SELECT COUNT(*) FROM car_days WHERE booking_id=?",replacement)).isEqualTo(2);
+        assertThat(num("SELECT COUNT(*) FROM payment_cases WHERE case_key=?","refund:"+payment)).isOne();
+    }
+
+    @Test void paidCancellationCreatesOneManualReview() throws Exception {
+        ready();send("paid"+booking,"payment.captured",capture());
+        for(int n=0;n<2;n++) assertThat(call(buyer,put(url()+"/cancellation"),null).status).isEqualTo(200);
+        assertThat(num("SELECT COUNT(*) FROM payment_cases WHERE case_key=? AND reason='PAID_CANCELLATION'","refund:"+payment)).isOne();
+        assertThat(num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=? AND applied_order_id IS NOT NULL",payment)).isOne();
+    }
+
+    @Test void exactExpiryAndWorkerRaceNeverResurrectHold() throws Exception {
+        ready();
+        var tx=new TransactionTemplate(manager);
+        tx.executeWithoutResult(status->{
+            db.execute("SET timestamp=1800000000");
+            try {
+                db.update("UPDATE bookings SET created_at=UTC_TIMESTAMP(6)-INTERVAL 15 MINUTE,expires_at=UTC_TIMESTAMP(6) WHERE id=?",booking);
+                assertThat(ledger.observe(capture(),null,"lookup")).isEqualTo("REVIEW");
+            } finally {db.execute("SET timestamp=DEFAULT");}
+        });
+        assertThat(state()).isEqualTo("EXPIRED");
+        long replacement=hold(other);
+        byte[] bytes=payload("payment.captured",capture());
+        race(2,i->()->{
+            if(i==0) tx.executeWithoutResult(status->rentals.lockForCapture(booking));
+            else assertThat(webhook("expiry"+booking,bytes,sign(WEBHOOK,bytes))).isEqualTo(204);
+            return 1;
+        });
+        assertThat(num("SELECT COUNT(*) FROM car_days WHERE booking_id=?",replacement)).isEqualTo(2);
+    }
+
+    @Test void deferredCaptureSurvivesDuplicateDeliveriesAndLaterOrderMapping() throws Exception {
+        when(gateway.create(anyString(),anyLong())).thenThrow(new PaymentGateway.Unavailable());
+        assertThat(order().status).isEqualTo(202);
+        String event="early"+booking;
+        byte[] body=payload("payment.captured",capture());
+        for(int i=0;i<3;i++) assertThat(webhook(event,body,sign(WEBHOOK,body))).isEqualTo(204);
+        assertThat(num("SELECT retry_count FROM webhook_inbox WHERE event_id=?",event)).isOne();
+        assertThat(state()).isEqualTo("PENDING");
+        String receipt=db.queryForObject("SELECT receipt FROM payment_orders WHERE booking_id=?",String.class,booking);
+        when(gateway.byReceipt(receipt)).thenReturn(List.of(new PaymentGateway.Order(provider,receipt,25000,"INR")));
+        when(gateway.payments(provider)).thenReturn(List.of());
+        db.update("UPDATE payment_orders SET next_check_at=UTC_TIMESTAMP(6) WHERE booking_id=?",booking);
+        recovery.recover(booking);
+        db.update("UPDATE webhook_inbox SET state='REVIEW',retry_count=25,next_attempt_at=NULL WHERE event_id=?",event);
+        recovery.sweep();
+        assertThat(state()).isEqualTo("CONFIRMED");
+        byte[] changed=payload("payment.failed",new PaymentGateway.Evidence(payment,provider,25000,"INR","failed",false));
+        assertThat(webhook(event,changed,sign(WEBHOOK,changed))).isEqualTo(204);
+        assertThat(num("SELECT COUNT(*) FROM payment_cases WHERE case_key=? AND state='OPEN'","digest:"+event)).isOne();
+        assertThat(num("SELECT COUNT(*) FROM payment_cases WHERE case_key=? AND state='RESOLVED'","unmatched:"+event)).isOne();
+    }
+
+    @Test void expiryWorkerContendsWithCaptureAfterDeadline() throws Exception {
+        ready();
+        db.update("UPDATE bookings SET created_at=UTC_TIMESTAMP(6)-INTERVAL 16 MINUTE,expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 MINUTE WHERE id=?",booking);
+        var tx=new TransactionTemplate(manager);
+        var results=race(2,i->()->{
+            if(i==0){tx.executeWithoutResult(s->{db.queryForObject("SELECT id FROM cars WHERE id=? FOR UPDATE",Long.class,car);rentals.settleDueForLockedCar(car);});return 200;}
+            return send("expired"+booking,"payment.captured",capture());
+        });
+        assertThat(results).containsExactlyInAnyOrder(200,204);
+        assertThat(state()).isEqualTo("EXPIRED");
+        assertThat(num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=? AND applied_order_id IS NULL",payment)).isOne();
+        assertThat(num("SELECT COUNT(*) FROM car_days WHERE booking_id=?",booking)).isZero();
+    }
+
+    @Test void disabledOrLiveSettingsCannotAuthorizeProviderCalls() {
+        for(var settings:List.of(new PaymentSettings(true,"rzp_live_example","x","y"),new PaymentSettings(true,"","",""),
+                new PaymentSettings(false,"rzp_test_example","x","y"))) {
+            assertThatThrownBy(settings::authorization).isInstanceOf(com.drivehub.identity.IdentityFailure.class);
+        }
+    }
+
+    @Test void storageFailureRollsBackFinancialTransitionAndCanRetry() throws Exception {
+        ready();String event="rollback"+booking;
+        db.execute("CREATE TRIGGER stop_notice BEFORE INSERT ON notifications FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='fixture'");
+        try {
+            assertThat(send(event,"payment.captured",capture())).isGreaterThanOrEqualTo(500);
+            assertThat(state()).isEqualTo("PENDING");
+            assertThat(num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=?",payment)).isZero();
+            assertThat(num("SELECT COUNT(*) FROM webhook_inbox WHERE event_id=?",event)).isZero();
+        } finally {db.execute("DROP TRIGGER stop_notice");}
+        assertThat(send(event,"payment.captured",capture())).isEqualTo(204);
+        assertThat(state()).isEqualTo("CONFIRMED");
+    }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { PayNow } from '@/features/payment/Payments'
 import { Button } from '@/components/ui/button'
 import { ApiError, request } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/context'
@@ -11,7 +12,7 @@ const states = ['PENDING','CONFIRMED','CANCELLED','EXPIRED','COMPLETED']
 type Area = 'me' | 'vendor' | 'admin'
 type Booking = {
   id: string; carId: string; vehicle: string; pickup: string; status: string; startDate: string; endDate: string
-  unitPriceMinor: number; quantity: number; totalMinor: number; expiresAt: string; canCancel: boolean
+  unitPriceMinor: number; quantity: number; paymentStatus:string; totalMinor: number; expiresAt: string; canCancel: boolean
 }
 const heading = 'text-3xl font-semibold tracking-tight text-slate-950'
 const path = (area: Area) => '/' + area + '/bookings'
@@ -121,9 +122,10 @@ export function BookingDetails({area}: {area:Area}) {
       <div className="border-y border-slate-200 py-4"><p>{b.quantity} day(s) × {money(b.unitPriceMinor/100)}</p>
         <p className="text-xl font-semibold">Total {money(b.totalMinor/100)}</p></div>
       {b.status==='PENDING' && <div className="rounded-xl bg-blue-50 p-4"><Countdown deadline={b.expiresAt}/>
-        <p>Razorpay checkout arrives in Phase 6. Unpaid holds expire automatically.</p></div>}
+        <p>Unpaid holds expire automatically.</p>{area==='me' && <PayNow booking={b.id}/>}</div>}
+      <p>Payment status · {b.paymentStatus.replaceAll('_',' ')}</p>
       {area==='me' && b.canCancel && <Button className="w-fit" variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>
-        {cancel.isPending?'Cancelling…':'Cancel unpaid booking'}</Button>}
+        {cancel.isPending?'Cancelling…':b.status==='CONFIRMED'?'Cancel and request refund review':'Cancel unpaid booking'}</Button>}
       {cancel.error && <ErrorText error={cancel.error}/>}
     </section>}
   </article>

@@ -47,6 +47,8 @@ For the single-bay calendar, lock the vendor row when publishing or editing an o
 
 Phase 5 migration `V3__rental_snapshots.sql` adds `vehicle_label` (make and model) and `pickup_label` (pickup location and city) to bookings. Rental creation always copies these alongside the V1 price, owner, dates and duration. The migration backfills existing rental rows from their current listing. Service rows can leave the labels null. V1 already supplies the unique customer/request key, binary SHA-256 digest, car-day primary key, lifecycle indexes and 15-minute check.
 
+V4 adds next_check_at, check_count and a due-time/indexed ID scan to payment_orders. A conditional update claims the next polling window before the worker contacts Razorpay. V1 supplies the unique booking/order, event ID, provider payment ID, applied order, case key and booking/status notification constraints.
+
 ### Booking consistency rules
 
 - `kind=RENTAL` requires a car, null slot, both dates present and `1 <= DATEDIFF(end_date, start_date) <= 30` as two SQL comparisons. Quantity equals that difference. `kind=SERVICE` requires a slot, null car, null rental dates and quantity 1. Encode explicit null checks in both branches. Require `ends_at > starts_at`, a positive unit price and `total_minor = quantity * unit_price_minor`.

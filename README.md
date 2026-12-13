@@ -2,7 +2,7 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 5 rental reservations · 11 December 2026.** Customers can reserve approved cars, see their payment deadline, inspect history and cancel an unpaid hold. Vendors and administrators can monitor reservations. Payment integration is planned for Phase 6.
+**Phase 6 · Razorpay Test Mode.** Customers can pay for a rental through hosted Checkout and see the verified result in My Bookings and Payment history. Admins can inspect captures, reconcile uncertain orders and record manual refund reviews. See the [payment verification report](docs/PAYMENT_TEST_REPORT.md).
 
 ## The intended customer journey
 
@@ -52,6 +52,21 @@ Use local development accounts and a disposable database for the demo.
 
 The [booking test report](docs/BOOKING_TEST_REPORT.md) includes the reproducible contention test and database assertions.
 
+## Make a Razorpay Test Mode payment
+
+1. Keep the existing root `.env`. The backend reads `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID` (prefix `rzp_test_`), `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` at startup. The latter two values stay on the server. Restart the backend after configuration changes. From the root, `git check-ignore -v .env` should name the ignore rule and `git ls-files -- .env` should produce no entries.
+2. Start MySQL, Redis, the Java API and Vite using **Local development** below. In the Razorpay Test Mode dashboard, use automatic payment capture for this demonstration. Publish a car through the vendor and admin flows above.
+3. Sign in as a customer, reserve a future rental and open **My Bookings → reservation → Pay Now** before the countdown expires. Verify the amount and Test Mode indicator in Razorpay Checkout.
+4. In hosted Checkout select **Netbanking**, choose a listed bank and select **Success** on Razorpay's mock bank page. Return to DriveHub. The backend verifies the signed callback and fetches the payment from Razorpay. **CONFIRMED** appears only when the captured amount, order, currency, inventory and deadline match. If capture is still pending, keep the booking open or return from My Bookings. [Razorpay Standard Checkout and test payment methods](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/)
+5. Open **Payment history** to see the capture applied to the reservation. To exercise refund review, cancel a confirmed future booking before pickup and open **Payments and reviews** as an admin. Check the provider dashboard before issuing a manual test refund and record the reference and outcome.
+
+### Configure external delivery when an HTTPS deployment is available
+
+1. Use an approved HTTPS staging hostname serving this backend. Configure the same Test Mode merchant credentials and dedicated webhook secret there. Local checkout can verify payment via outbound provider calls while incoming delivery is pending.
+2. In the Razorpay dashboard select **Test Mode → Accounts & Settings → Website and app settings → Webhooks → Add New Webhook**. Enter `https://<your-staging-host>/api/v1/webhooks/razorpay`. Enter the same value configured as `RAZORPAY_WEBHOOK_SECRET` in the secret field.
+3. Select **payment.captured** and **payment.failed**, set the alert email, save and enable the webhook. Preserve the raw request bytes and both signature and event-ID headers at the HTTPS ingress. [Razorpay webhook setup](https://razorpay.com/docs/webhooks/setup-edit-payments/)
+4. Make a new Test Mode payment against that staging instance. Verify HTTP 204 delivery in Razorpay and compare the booking, applied payment and confirmation notice in DriveHub. Re-deliver an event if offered and verify that the counts stay at one. [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate-test/)
+
 ## Sign in and test the three roles
 
 - Open [customer registration](http://127.0.0.1:5173/register) to create a CUSTOMER. Registration signs you in through the ordinary login API. Open [sign in](http://127.0.0.1:5173/login) after signing out or reloading the page.
@@ -100,7 +115,7 @@ docker compose version
 From the workspace root, copy `.env.example` to `.env` on first setup. Replace the three development password placeholders with separate private values and generate the signing key as described above. Set `MYSQL_PORT=3307` if 3306 cannot be bound. The API and Compose both read the same file.
 
 ```powershell
-Copy-Item -LiteralPath .env.example -Destination .env
+if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 # Edit .env before starting containers.
 docker compose up -d --wait
 docker compose ps

@@ -63,6 +63,9 @@ class SecurityConfiguration {
                     routes.requestMatchers("/api/v1/me/bookings","/api/v1/me/bookings/**").hasRole("CUSTOMER");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/vendor/bookings","/api/v1/vendor/bookings/*").hasRole("VENDOR");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/admin/bookings","/api/v1/admin/bookings/*").hasRole("ADMIN");
+                    routes.requestMatchers(HttpMethod.POST,"/api/v1/webhooks/razorpay").permitAll();
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/me/payments").hasRole("CUSTOMER");
+                    routes.requestMatchers("/api/v1/admin/payments","/api/v1/admin/payment-cases","/api/v1/admin/payment-cases/**").hasRole("ADMIN");
                     routes.anyRequest().denyAll();
                 }).build();
     }

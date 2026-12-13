@@ -1,6 +1,6 @@
 # Planned REST contract
 
-Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Service bookings, payments and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Razorpay Test Mode rental payments are implemented. Service bookings and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
 
 Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
 
@@ -55,7 +55,7 @@ The availability preview also returns `unitPriceMinor` and `quantity` for the pr
 
 ## Customer bookings, checkout and reviews
 
-The following table includes later-phase contract targets. Payment progress, service holds and paid cancellation are planned for subsequent phases.
+The following table includes later-phase contract targets. Service holds and reviews are planned. Rental checkout, payment progress and paid cancellation are implemented.
 
 | Method and path | Input | Success and business outcomes |
 | --- | --- | --- |
@@ -64,6 +64,8 @@ The following table includes later-phase contract targets. Payment progress, ser
 | `GET /me/bookings`, `GET /me/bookings/{id}` | Optional `status,kind` on list | `200` page or BookingView. The detail includes payment progress, deadline and cancellation eligibility. An overdue PENDING hold is displayed as EXPIRED. |
 | `PUT /me/bookings/{id}/cancellation` | Empty body | `200 BookingView` for cancellation or repeat cancellation. A paid cancellation includes a refund-review indicator. An expired hold or a confirmed booking past its cutoff returns `409`. |
 | `POST /me/bookings/{id}/payment-order` | Empty body | `201` on creation or `200` for an existing usable order. Fields are `providerOrderId,keyId,amountMinor,currency,expiresAt`. `202` with status and retry delay for an in-flight/ambiguous intent. An ineligible or expired booking returns `409`. |
+| `POST /me/bookings/{id}/payment-verification` | `{razorpay_order_id,razorpay_payment_id,razorpay_signature}` | Owner only. Returns 200 with `disposition` PROCESSED, IGNORED or REVIEW after signature verification and server lookup. Invalid signatures return 401. |
+| `GET /me/payments` | Optional `bookingId,page` | Own payment attempts, newest first. Array with up to 25 rows containing booking, provider references, minor amount, currency, provider status and applied flag. |
 | `POST /me/bookings/{id}/review` | `{rating,text}` | `201 ReviewView` awaiting moderation. Duplicate review or ineligible booking returns `409`. |
 | `GET /me/notifications`, `PUT /me/notifications/{id}/read` | Page or empty body | `200` notification page or `204` after idempotently marking an owned item read. |
 
@@ -95,11 +97,12 @@ A new hold at a daily rate of ₹1,500 returns `201`. The customer pays for two 
   "expiresAt": "2027-03-01T09:15:00Z",
   "vehicle": "Honda City",
   "pickup": "Central station, Pune",
+  "paymentStatus": "NOT_STARTED",
   "canCancel": true
 }
 ```
 
-A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived payment states for the customer are NOT_STARTED, PROCESSING, ORDER_READY, CAPTURED and UNDER_REVIEW. Read `status` for the booking decision. A cancelled booking may still have money under review.
+A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived payment states are NOT_STARTED, PROCESSING, ORDER_READY, FAILED, CAPTURED and UNDER_REVIEW. Customer, vendor and admin booking DTOs include paymentStatus. Read `status` for the booking decision. A cancelled booking may still have money under review.
 
 ## Vendor operations
 
@@ -123,9 +126,9 @@ A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived paym
 | `GET /admin/cars`, `PUT /admin/cars/{id}/decision` | Page listings or approve/reject a submitted listing with the same decision DTO. |
 | `GET /admin/users`, `PATCH /admin/users/{id}/status` | Page users or submit `{status,reason}` with ACTIVE/DISABLED. Return a sanitized user view. |
 | `GET /admin/bookings`, `GET /admin/bookings/{id}` | Page/filter by state, resource kind or vendor, or inspect a booking and its timeline. |
-| `GET /admin/payments`, `GET /admin/payment-cases` | Page observed payments or cases. Filter by order, booking or state. Return references, amount, currency and disposition. |
+| `GET /admin/payments`, `GET /admin/payment-cases` | Payments accept optional `bookingId,page`. Cases accept `state=OPEN|RESOLVED,page`. Both return arrays of up to 25 rows. |
 | `POST /admin/payment-cases/{id}/reconcile` | `202` to retry provider correlation using the stored receipt/identifiers. A recovered mapping requeues verified events. |
-| `PUT /admin/payment-cases/{id}/resolution` | `{outcome,reference,note}` → `200` audited case. A manual test refund requires a provider reference. Replaying the same resolution is safe. |
+| `PUT /admin/payment-cases/{id}/resolution` | `{reference,note}` → `204` with the operator and decision retained in the case. A manual test refund requires a provider reference. Replaying the same resolution is safe. |
 | `GET /admin/reviews`, `PUT /admin/reviews/{id}/moderation` | Page by moderation state or submit `{state,reason}` with PUBLISHED/HIDDEN. |
 | `GET /admin/dashboard` | `from,to` → booking counts by state, applied captured amounts, open payment cases and pending approvals. Use transaction facts and label time windows. |
 
@@ -133,7 +136,7 @@ Admin decision writes return the updated DTO with `200` unless specified. Use pr
 
 ## Razorpay webhook and errors
 
-`POST /api/v1/webhooks/razorpay` accepts the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`. Authenticate with the dedicated Test Mode webhook secret. Return `204` after committing a verified event to the replayable inbox or recognizing a durable duplicate. Record a conflicting digest as a case and preserve the first event. Return `400` for a missing event ID or malformed signed payload, `401` for an invalid/missing signature and `503` for temporary storage failure. The worker checks the captured payment entity against the stored order and booking. There is no browser confirmation endpoint. [Webhook decision table](ARCHITECTURE.md)
+`POST /api/v1/webhooks/razorpay` accepts the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`. Authenticate with the dedicated Test Mode webhook secret. Return `204` after committing a verified event to the replayable inbox or recognizing a durable duplicate. Record a conflicting digest as a case and preserve the first event. Return `400` for a missing event ID or malformed signed payload, `401` for an invalid/missing signature and `503` for temporary storage failure. Known orders are processed in the receiving transaction. Unknown orders enter a durable retry queue. Requests exceeding 64 KiB return 413. Only payment.captured and payment.failed are processed. There is no browser confirmation endpoint. [Webhook decision table](ARCHITECTURE.md)
 
 Use `application/problem+json` for application errors. Include a correlation ID and allow-listed field errors for invalid DTOs. An inventory conflict can return the following body.
 

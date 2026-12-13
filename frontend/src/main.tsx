@@ -10,6 +10,7 @@ import { Dashboard, Protected, Unauthorized } from '@/features/auth/AccountPages
 import { Explore, CarDetails } from '@/features/catalog/CatalogPages'
 import { Listings, EditCar, FleetCalendar } from '@/features/catalog/Management'
 import { BookingList, BookingDetails } from '@/features/booking/BookingPages'
+import { PaymentHistory } from '@/features/payment/Payments'
 import './index.css'
 
 const bookingRoles = { me: 'CUSTOMER', vendor: 'VENDOR', admin: 'ADMIN' } as const
@@ -37,6 +38,8 @@ createRoot(container).render(
               <Route path={area+'/bookings'} element={<BookingList area={area}/>}/>
               <Route path={area+'/bookings/:id'} element={<BookingDetails area={area}/>}/>
             </Route>)}
+            <Route element={<Protected role="CUSTOMER"/>}><Route path="me/payments" element={<PaymentHistory/>}/></Route>
+            <Route element={<Protected role="ADMIN"/>}><Route path="admin/payments" element={<PaymentHistory admin/>}/></Route>
             <Route path="login" element={<AuthPage key="login" mode="login" />} />
             <Route path="register" element={<AuthPage key="customer" mode="customer" />} />
             <Route path="register/vendor" element={<AuthPage key="vendor" mode="vendor" />} />

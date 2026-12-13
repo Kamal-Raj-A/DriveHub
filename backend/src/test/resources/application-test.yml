@@ -1,6 +1,7 @@
 spring:
   jpa:
     show-sql: false
+drivehub.payments.razorpay.enabled: false
 springdoc:
   api-docs:
     enabled: true

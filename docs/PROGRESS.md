@@ -75,6 +75,16 @@ Headless Chrome passed the Phase 4 approval, listing and calendar workflow on a 
 
 The [booking verification report](BOOKING_TEST_REPORT.md) gives the repeatable 100-customer test, measured HTTP results and committed database counts.
 
+## Phase 6 · Razorpay Test Mode payments
+
+Phase 5 checkpoint `68949ba` precedes payment implementation. The backend supports durable checkout orders, authenticated payment lookup, signed webhooks, atomic capture, receipt-based recovery and manual refund review. The frontend adds hosted Checkout, customer payment history, vendor payment status and admin payment reviews.
+
+On 12 December 2026 the final Java 21 Maven verification passed 32 tests with zero failures, errors or skips. The 13 payment tests ran against real MySQL with a test gateway. All 50 signed duplicates returned HTTP 204, producing one payment, one confirmation notice and zero duplicate dates. The 100-customer rental regression still produced one booking and 99 conflicts.
+
+The developer database upgraded from V2 to V4. MySQL reports successful Flyway history for V1–V4. The clean frontend dependency install, lint, TypeScript check and production build passed. The [payment test report](PAYMENT_TEST_REPORT.md) records measured concurrency, retry behavior and provider acceptance separately.
+
+On 13 December 2026 a ₹10 rental passed the real Razorpay Test Mode flow in Chrome. The API created a READY order, verified the signed checkout result against Razorpay and returned HTTP 200 PROCESSED. The customer saw CONFIRMED and an applied payment, the vendor saw CAPTURED, and the admin API showed one applied capture for that order. The disposable localhost stack was removed. External delivery to a public HTTPS webhook remains pending.
+
 ## Development checklist
 
 ### 1 · Architecture and project foundation
@@ -103,9 +113,10 @@ The [booking verification report](BOOKING_TEST_REPORT.md) gives the repeatable 1
 
 ### 6 · Razorpay payments
 
-- [ ] Create a Test Mode order once per booking, verify the raw webhook body and commit a replayable inbox record.
-- [ ] Exercise altered body, missing signature, wrong amount/currency/order, authorized-only, duplicate IDs and distinct events for one payment.
-- [ ] Exercise capture across checkout timeout, event before order mapping, late/second capture and expiry/cancellation racing a capture. Inspect applied payments, released claims and refund cases.
+- [x] Create a Test Mode order once per booking, verify the raw webhook body and commit a replayable inbox record.
+- [x] Exercise altered body, missing signature, wrong amount/currency/order, authorized-only, duplicate IDs and distinct events for one payment.
+- [x] Exercise capture across checkout timeout, event before order mapping, late/second capture and expiry/cancellation racing a capture. Inspect applied payments, released claims and refund cases.
+- [x] Verify a hosted Test Mode payment through DriveHub and check the customer, vendor and admin results.
 - [ ] Record one end-to-end Test Mode capture through a reachable webhook after the browser tab closes.
 
 ### 7 · Service-slot bookings

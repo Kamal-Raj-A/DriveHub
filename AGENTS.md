@@ -19,7 +19,7 @@ These instructions apply throughout the repository. Read the [requirements](docs
 
 - Route every create, block, cancel, expire, complete and capture decision through the documented lock order. Claim rental days in `[startDate, endDate)` using the unique car/date key. A service slot supports one active claim. MySQL enforces both invariants.
 - Apply the 15-minute deadline using database time after acquiring locks. Commit the state transition, inventory changes and associated local records together. Keep remote calls outside database transactions.
-- Create Razorpay orders on the server using Test Mode credentials supplied at runtime. Only a verified raw-body webhook with a matching captured payment can confirm an eligible hold. Deduplicate both the provider event and the financial effect. Route late or ambiguous payments to reconciliation.
+- Create Razorpay orders on the server using Test Mode credentials supplied at runtime. A verified raw-body webhook or authenticated provider API lookup must supply matching capture evidence. Route both through the same locked confirmation transaction. Deduplicate both the provider event and the financial effect. Route late or ambiguous payments to reconciliation.
 - Keep signing material, database credentials and provider secrets outside version control. Only the test key ID and checkout fields may reach the browser. Any variable exposed by Vite is public.
 
 ## Frontend and verification

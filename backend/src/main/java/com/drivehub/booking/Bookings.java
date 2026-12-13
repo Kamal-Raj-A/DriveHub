@@ -11,7 +11,7 @@ final class Bookings {
     record Rental(@Positive long carId, @NotNull LocalDate startDate, @NotNull LocalDate endDate) {}
     record View(String id, String kind, String carId, String vehicle, String pickup,
                 LocalDate startDate, LocalDate endDate, long unitPriceMinor, int quantity, long totalMinor,
-                String currency, Status status, Instant createdAt, Instant expiresAt, boolean canCancel) {}
+                String currency, Status status, Instant createdAt, Instant expiresAt, boolean canCancel,String paymentStatus) {}
     record Result(View booking, boolean created) {}
     record Page(List<View> items, int page, int size, long totalElements) {}
     static IdentityFailure missing() {

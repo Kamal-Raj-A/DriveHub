@@ -33,7 +33,7 @@ The React client uses Router for customer, vendor and admin screens, TanStack Qu
 
 - Registration grants CUSTOMER. Vendor approval adds VENDOR. Provision the first ADMIN through a one-time, operator-controlled bootstrap using runtime secrets. Audit privileged changes. Spring Security checks an allow-listed JWT algorithm, signature, issuer, audience and expiry. Use adaptive password hashing such as BCrypt.
 - For the MVP, issue a 15-minute bearer access token kept in browser memory. A reload or expiry requires login again. Logout discards the token. Protected requests resolve the current account status and roles in MySQL, so a disable or role change takes effect on the next request. Vendor services additionally scope queries to the owner's vendor ID.
-- Use HTTPS for shared environments, an explicit frontend origin allow-list and DTO validation at the HTTP boundary. Only the webhook route accepts Razorpay's signature as its credential. Configure database and Redis connections, JWT signing material, Razorpay test key/secret, a distinct webhook secret and allowed origins through the environment. Validate Test Mode configuration at startup. Inject `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` separately. Reject missing secrets and live-mode credentials. Checkout receives only the test key ID and order fields.
+- Use HTTPS for shared environments, an explicit frontend origin allow-list and DTO validation at the HTTP boundary. Only the webhook route accepts Razorpay's signature as its credential. Configure database and Redis connections, JWT signing material, Razorpay test key/secret, a distinct webhook secret and allowed origins through the environment. Validate Test Mode configuration at startup. Inject `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` separately. Keep gateway operations unavailable when credentials are missing, disabled or outside Test Mode. The rest of the application can still start. Checkout receives only the test key ID and order fields.
 - Use Spring Data JPA projections and explicit fetch plans. Disable Open Session in View. Page root IDs before fetching a to-many collection, or return an aggregate projection. Measure SQL queries with both one and twenty rows. Cache only public filter options such as cities and makes for a short TTL (initially 60 seconds). Invalidate after catalog changes commit. Visibility, quotes, availability and payments read MySQL.
 - Redis rate-limits login, signup and hold attempts by suitable IP/account keys with expirations. If Redis is unavailable, use a bounded in-process limiter for the single-instance demo and read filter options from MySQL. A MySQL outage returns a retryable service error.
 
@@ -69,13 +69,13 @@ An expiry/completion job scans indexed candidates about once a minute. Read cand
 
 Redis distributed locking is deferred. All writers already serialize on one indexed car row, and the database constraint protects every day even during a Redis outage. A second lock would add acquisition latency and lease failure modes. The booking test report records the measured behavior with Redis unreachable.
 
-Phase 6 can call `RentalLifecycle.lockForCapture` inside its payment transaction after verifying an event. It acquires the car and booking locks, settles overdue states, then returns the deadline, stored amount, currency, state and claim integrity. The caller must recheck the deadline when applying the capture and commit the payment effect and booking transition together.
+The payment ledger calls `RentalLifecycle.lockForCapture` inside its payment transaction after verifying an event. It acquires the car and booking locks, settles overdue states, then returns the deadline, stored amount, currency, state and claim integrity. The caller must recheck the deadline when applying the capture and commit the payment effect and booking transition together.
 
 ## Checkout across the provider boundary
 
 1. Lock the resource and booking, authorize the owner and recheck the deadline. Insert one local order intent with a unique booking ID, stable receipt and expected amount/currency. Commit. Only the request that inserted the intent makes the outbound create-order call. Concurrent callers can poll.
 2. Send the server snapshot to Razorpay in Test Mode. Validate its response and store the provider order ID in a second short transaction. Return checkout fields only for a still-eligible hold. If a timeout or crash makes the outcome uncertain, keep the intent, reconcile against the provider by receipt and verify the amount/currency. A stale creating intent also enters reconciliation. Reuse the matched order. An unresolved intent has no automatic second create call. [Razorpay Orders API](https://razorpay.com/docs/api/orders/create/)
-3. Checkout's browser callback triggers a status refresh. The customer can close the tab and the backend can still process payment.
+3. The backend checks Checkout's HMAC against the stored order ID and payment ID, then fetches the provider payment. Verified callbacks, signed webhooks and receipt/order recovery use one capture ledger. The browser polls the booking for its decision. [Checkout integration](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/)
 
 ## Webhook receipt and processing
 
@@ -87,10 +87,10 @@ sequenceDiagram
     participant W as Inbox worker
     R->>A: Raw bytes, signature, event ID
     A->>A: Verify HMAC before parsing
-    A->>D: Commit verified event and replay fields
-    A-->>R: 204 after durable receipt
-    W->>D: Lock event, resource, booking and payment records
-    W->>D: Commit payment decision and event outcome together
+    A->>D: Lock event and process known order under car and booking locks
+    A->>D: Commit inbox, payment decision and notification or deferred event
+    A-->>R: 204 after commit
+    W->>D: Retry deferred events through the same ledger
 ```
 
 Verify `X-Razorpay-Signature` as HMAC-SHA256 over the exact request bytes with the webhook secret using constant-time comparison. Require `X-Razorpay-Event-Id`. Reject invalid signatures before parsing or storing payload fields. Keep a digest and the minimal normalized fields needed for replay. A repeated ID with the same digest is an acknowledged duplicate. Flag a different digest under the same ID as an integrity incident and preserve the original. Acknowledge only a durable receipt. If inbox storage fails, return a retryable failure. [Razorpay webhook validation and event ordering](https://razorpay.com/docs/webhooks/validate-test/)
