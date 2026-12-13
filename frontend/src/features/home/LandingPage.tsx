@@ -19,7 +19,8 @@ export function LandingPage() {
         <section className="rounded-xl border border-border bg-white p-6">
           <Wrench aria-hidden="true" className="mb-4 text-primary" />
           <h2 className="text-lg font-semibold">Book a service</h2>
-          <p className="mt-2 text-sm text-slate-600">Choose a time with a local service vendor when appointment booking opens.</p>
+          <p className="mt-2 text-sm text-slate-600">Compare prices and reserve a workshop appointment near you.</p>
+          <Link className="mt-3 inline-block font-semibold text-blue-800 underline" to="/services">Explore services</Link>
         </section>
       </div>
       {import.meta.env.DEV && <ApiStatus />}

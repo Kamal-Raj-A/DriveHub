@@ -2,7 +2,7 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 6 · Razorpay Test Mode.** Customers can pay for a rental through hosted Checkout and see the verified result in My Bookings and Payment history. Admins can inspect captures, reconcile uncertain orders and record manual refund reviews. See the [payment verification report](docs/PAYMENT_TEST_REPORT.md).
+**Phase 7 · Service appointments.** Customers can pay for an appointment or rental through hosted Checkout and see the verified result in My Bookings and Payment history. Admins can inspect captures, reconcile uncertain orders and record manual refund reviews. See the [payment verification report](docs/PAYMENT_TEST_REPORT.md).
 
 ## The intended customer journey
 
@@ -42,6 +42,14 @@ One backend deployment gives a booking, its inventory claims and its payment dec
 4. In My Fleet, block dates for that car. The return date is exclusive. Repeat the preview after unblocking to see the change.
 
 Use local development accounts and a disposable database for the demo.
+
+## Try a service appointment
+
+1. With the local stack running, sign in as an approved vendor. Open **My Services → Add service**, enter a location, duration and price in rupees, then save. Publish a time tomorrow in IST. Use another service to try an overlapping time and check the conflict.
+2. Sign in as a customer. Open **Explore Services**, filter by vendor city or category, choose **View appointments**, select a time and reserve. Check the exact slot terms before payment. Use **Pay Now** in Test Mode or cancel the hold and verify that the time returns.
+3. Use **Vendor bookings → Services** to inspect payment status. Confirmed appointments complete after their end through the worker or the vendor completion button. Admins can check **Service catalog**, **Platform bookings** and **Payments and reviews**.
+
+See the [service test report](docs/SERVICE_BOOKING_TEST_REPORT.md) for concurrency evidence and scope.
 
 ## Try a rental reservation
 

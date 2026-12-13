@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.*;
 @Transactional(readOnly=true)
 class PaymentReports {
     record Payment(String id,String bookingId,String providerOrderId,String providerPaymentId,long amountMinor,
-                   String currency,String status,boolean applied) {}
+                   String currency,String status,boolean applied,String kind) {}
     record Review(String id,String bookingId,String reason,String state,String eventId,String providerOrderId,
                   String providerPaymentId,String reference,String resolution) {}
     private final JdbcTemplate db;
@@ -24,10 +24,10 @@ class PaymentReports {
         args.add((long)page*25);
         return db.query("""
                 SELECT p.id,b.id,o.provider_order_id,p.provider_payment_id,p.observed_amount_minor,
-                       p.observed_currency,p.provider_status,p.applied_order_id IS NOT NULL
+                       p.observed_currency,p.provider_status,p.applied_order_id IS NOT NULL,b.kind
                 FROM payments p JOIN payment_orders o ON o.id=p.order_id JOIN bookings b ON b.id=o.booking_id
                 """+where+" ORDER BY p.id DESC LIMIT 25 OFFSET ?",(rs,n)->new Payment(rs.getString(1),rs.getString(2),
-                        rs.getString(3),rs.getString(4),rs.getLong(5),rs.getString(6),rs.getString(7),rs.getBoolean(8)),args.toArray());
+                        rs.getString(3),rs.getString(4),rs.getLong(5),rs.getString(6),rs.getString(7),rs.getBoolean(8),rs.getString(9)),args.toArray());
     }
     List<Review> reviews(String state,int page) {
         return db.query("""

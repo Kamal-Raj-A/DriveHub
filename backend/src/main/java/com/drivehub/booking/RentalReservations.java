@@ -26,26 +26,59 @@ class RentalReservations {
     private final BookingQueries queries;
     private final RentalLifecycle lifecycle;
     private final RentalTerms terms;
+    private final com.drivehub.servicing.ServiceBay bay;
     private final TransactionTemplate transaction;
     private static final ZoneId RENTAL_ZONE = ZoneId.of("Asia/Kolkata");
 
     RentalReservations(JdbcClient jdbc, BookingQueries queries, RentalLifecycle lifecycle, RentalTerms terms,
-                       PlatformTransactionManager transactions) {
+                       PlatformTransactionManager transactions, com.drivehub.servicing.ServiceBay bay) {
         this.jdbc = jdbc;
         this.queries = queries;
         this.lifecycle = lifecycle;
         this.terms = terms;
+        this.bay = bay;
         this.transaction = new TransactionTemplate(transactions);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     Result create(long customer, String key, Rental rental) {
+        return attempt(customer,key,"RENTAL|" + rental.carId() + "|" + rental.startDate() + "|" + rental.endDate(),
+                hash -> reserve(customer,key,hash,rental));
+    }
+
+    Result appointment(long customer,String key,long slot) {
+        return attempt(customer,key,"SERVICE|"+slot, hash -> {
+            var existing=replay(customer,key,hash);
+            if(existing!=null) return existing;
+            var agreed=bay.lockSlot(slot);
+            existing=replay(customer,key,hash);
+            if(existing!=null) return existing;
+            lifecycle.settleSlot(slot);
+            var now=lifecycle.now();
+            bay.requireAvailable(slot,agreed,now);
+            var generated=new GeneratedKeyHolder();
+            jdbc.sql("""
+                    INSERT INTO bookings(customer_id,vendor_id,kind,slot_id,starts_at,ends_at,status,created_at,expires_at,
+                        updated_at,unit_price_minor,quantity,total_minor,currency,request_key,request_hash,service_label,pickup_label)
+                    VALUES (?,?,'SERVICE',?,?,?,'PENDING',?,?,?,?,1,?,'INR',?,?,?,?)
+                    """).params(customer,agreed.vendor(),slot,agreed.start(),agreed.end(),now,now.plusMinutes(15),now,
+                            agreed.price(),agreed.price(),key,hash,agreed.label(),agreed.location()).update(generated,"id");
+            long id=Objects.requireNonNull(generated.getKey()).longValue();
+            try {
+                jdbc.sql("INSERT INTO slot_claims(slot_id,booking_id) VALUES (?,?)").params(slot,id).update();
+            } catch(DuplicateKeyException e) { throw unavailable(); }
+            lifecycle.recordTransition(id);
+            return new Result(queries.detail(new BookingQueries.Access(BookingQueries.Scope.CUSTOMER,customer),id),true);
+        });
+    }
+
+    private Result attempt(long customer,String key,String normalized,java.util.function.Function<byte[],Result> operation) {
         if (!key.matches("[!-~]{1,64}")) throw invalid("Use a printable idempotency key of 1–64 characters.");
-        byte[] hash = digest("RENTAL|" + rental.carId() + "|" + rental.startDate() + "|" + rental.endDate());
+        byte[] hash=digest(normalized);
         for (int attempt = 1; ; attempt++) {
             try {
-                return transaction.execute(tx -> reserve(customer,key,hash,rental));
+                return transaction.execute(tx -> operation.apply(hash));
             } catch (DuplicateKeyException e) {
                 // Only the booking insert can reach here. Resolve a racing request after its transaction committed.
                 var winner = transaction.execute(tx -> replay(customer,key,hash));
@@ -100,7 +133,7 @@ class RentalReservations {
                 .params(customer,key).query((rs,n) -> new Stored(rs.getLong(1),rs.getBytes(2))).optional()
                 .map(row -> {
                     if (!MessageDigest.isEqual(hash,row.hash)) throw new IdentityFailure(HttpStatus.CONFLICT,
-                            "IDEMPOTENCY_KEY_REUSED","This idempotency key belongs to another rental request.");
+                            "IDEMPOTENCY_KEY_REUSED","This idempotency key belongs to another booking request.");
                     return new Result(queries.detail(new BookingQueries.Access(BookingQueries.Scope.CUSTOMER, customer),
                             row.id),false);
                 }).orElse(null);

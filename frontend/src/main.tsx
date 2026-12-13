@@ -11,6 +11,7 @@ import { Explore, CarDetails } from '@/features/catalog/CatalogPages'
 import { Listings, EditCar, FleetCalendar } from '@/features/catalog/Management'
 import { BookingList, BookingDetails } from '@/features/booking/BookingPages'
 import { PaymentHistory } from '@/features/payment/Payments'
+import { Services, Schedule, EditService } from '@/features/servicing/Services'
 import './index.css'
 
 const bookingRoles = { me: 'CUSTOMER', vendor: 'VENDOR', admin: 'ADMIN' } as const
@@ -25,9 +26,16 @@ createRoot(container).render(
         <Routes>
           <Route element={<AppLayout />}>
             <Route index element={<LandingPage />} />
+            <Route path="services" element={<Services/>}/>
+            <Route path="services/:id" element={<Schedule/>}/>
+            <Route element={<Protected role="ADMIN"/>}><Route path="admin/services" element={<Services area="admin"/>}/></Route>
             <Route path="cars" element={<Explore />} />
             <Route path="cars/:id" element={<CarDetails />} />
             <Route element={<Protected role="VENDOR" />}>
+              <Route path="vendor/services" element={<Services area="vendor"/>}/>
+              <Route path="vendor/services/new" element={<EditService/>}/>
+              <Route path="vendor/services/:id/edit" element={<EditService/>}/>
+              <Route path="vendor/services/:id" element={<Schedule vendor/>}/>
               <Route path="vendor/fleet" element={<Listings />} />
               <Route path="vendor/fleet/new" element={<EditCar />} />
               <Route path="vendor/fleet/:id" element={<EditCar />} />

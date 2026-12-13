@@ -1,6 +1,6 @@
 # Planned REST contract
 
-Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Razorpay Test Mode rental payments are implemented. Service bookings and reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Service bookings and shared Razorpay Test Mode payments are implemented. Reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
 
 Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
 
@@ -21,7 +21,8 @@ Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vend
 | `GET /cars` | Public | Filters `city,make,vehicleType,fuel,transmission,seats,minDailyRateMinor,maxDailyRateMinor,startDate,endDate`. Sort by `RECENT`, `PRICE_ASC` or `PRICE_DESC`. Date filters must be paired. `200` page of CarSummary. |
 | `GET /cars/{id}` | Public | `200 CarDetail` with vendor display name, published specifications and current rate. |
 | `GET /cars/{id}/availability` | Public | Required `startDate,endDate` → `200 {carId,startDate,endDate,available,quoteMinor,currency}`. A quote describes the current rate. Creation rechecks under lock. |
-| `GET /service-slots` | Public | Filter by `vendorId,city,from,to`. `200` page of eligible slot IDs, label, vendor, start/end instants and price. |
+| `GET /services`, `GET /services/{id}` | Public | Active services from approved vendors with active owners. Filter the list by exact vendor city and category. |
+| `GET /service-slots` | Public | Required `serviceId`, optional IST `date`. Page of bookable slots with id, serviceId, label, location, startsAt, endsAt, priceMinor, offered and reserved. |
 | `GET /cars/{id}/reviews`, `GET /vendors/{id}/reviews` | Public | `200` page of published reviews. The vendor feed can include both rentals and service appointments. |
 
 ### Implemented identity operations
@@ -40,14 +41,18 @@ Deactivate a listing with `DELETE /vendor/cars/{id}` or `DELETE /admin/cars/{id}
 
 Date ranges require both endpoints, use an exclusive return date and cover 1–30 days. Public previews return a current quote for an available range. A vendor block conflicts atomically with any existing car-day claim. Unblocking removes only vendor blocks. Redis caches public filter options for 60 seconds with invalidation after listing changes. Search and date quotes read MySQL directly.
 
-## Implemented rental reservations
+## Implemented service catalog
+
+Service lists and slot schedules accept zero-based `page` and `size` (1–100, default 20). The result contains items, page, size and totalElements. Vendor and admin lists include inactive services. Service writes use required fields `name` (150), `description` (1500), `location` (200), `category` (GENERAL, OIL_CHANGE, CAR_WASH, TYRES, BATTERY, INSPECTION or OTHER), `durationMinutes` (5–480), `priceMinor` (100–100000000 paise) and boolean `active`. Responses add id, vendor business name and city. Existing slots keep the terms in force at publication.
+
+## Implemented reservations
 
 All paths below use the existing JWT and live role checks. The customer paths require CUSTOMER, the vendor paths require an approved VENDOR and the admin paths require ADMIN. An inaccessible booking ID returns 404.
 
 | Method and path | Request and response |
 | --- | --- |
 | `POST /me/bookings/rentals` | Supply `Idempotency-Key` and `{carId,startDate,endDate}`. Returns 201 on creation, 200 for the same normalized request. The key is 1–64 visible ASCII characters without spaces. |
-| `GET /me/bookings`, `GET /vendor/bookings`, `GET /admin/bookings` | Scope is the customer, owned vehicles or platform respectively. Optional `status`, inclusive pickup `from`, exclusive pickup `to`, zero-based `page`, and `size` (1–100, default 20). Newest first. Returns `{items,page,size,totalElements}`. |
+| `GET /me/bookings`, `GET /vendor/bookings`, `GET /admin/bookings` | Scope is the customer, owned inventory or platform respectively. Optional `kind` (SERVICE or RENTAL), `status`, inclusive IST start day `from`, exclusive `to`, zero-based `page`, and `size` (1–100, default 20). Newest first. Returns `{items,page,size,totalElements}`. |
 | `GET /me/bookings/{id}`, `GET /vendor/bookings/{id}`, `GET /admin/bookings/{id}` | Snapshot DTO shown below, including vehicle and pickup labels. Overdue PENDING records read as EXPIRED while awaiting cleanup. |
 | `PUT /me/bookings/{id}/cancellation` | Empty body. Returns the CANCELLED booking on cancellation or replay. An expired hold returns 409 HOLD_EXPIRED and other ineligible states return 409 INVALID_STATE. |
 
@@ -55,7 +60,7 @@ The availability preview also returns `unitPriceMinor` and `quantity` for the pr
 
 ## Customer bookings, checkout and reviews
 
-The following table includes later-phase contract targets. Service holds and reviews are planned. Rental checkout, payment progress and paid cancellation are implemented.
+The following table includes later-phase contract targets. Reviews are planned. Shared checkout, payment progress and paid cancellation are implemented.
 
 | Method and path | Input | Success and business outcomes |
 | --- | --- | --- |
@@ -102,7 +107,7 @@ A new hold at a daily rate of ₹1,500 returns `201`. The customer pays for two 
 }
 ```
 
-A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived payment states are NOT_STARTED, PROCESSING, ORDER_READY, FAILED, CAPTURED and UNDER_REVIEW. Customer, vendor and admin booking DTOs include paymentStatus. Read `status` for the booking decision. A cancelled booking may still have money under review.
+A service BookingView uses `service,pickup,slotId,startsAt,endsAt,canComplete` (pickup stores the workshop location) and quantity 1. Derived payment states are NOT_STARTED, PROCESSING, ORDER_READY, FAILED, CAPTURED and UNDER_REVIEW. Customer, vendor and admin booking DTOs include paymentStatus. Read `status` for the booking decision. A cancelled booking may still have money under review.
 
 ## Vendor operations
 
@@ -113,9 +118,12 @@ A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived paym
 | `GET /vendor/cars/{id}/calendar` | `startDate,endDate` → days marked FREE, BLOCKED or BOOKED, including active holds. |
 | `POST /vendor/cars/{id}/blocks` | `{startDate,endDate,reason}` → `201` on blocking the entire range, `409` on collision. End date is exclusive. |
 | `DELETE /vendor/cars/{id}/blocks` | Query `startDate,endDate` → `204`. Remove vendor blocks in the range, leaving customer claims intact. |
-| `GET /vendor/service-slots`, `POST /vendor/service-slots` | Page owned slots or publish `{label,startsAt,endsAt,priceMinor}` → `201`. An overlap in the same vendor bay returns `409`. |
-| `PATCH /vendor/service-slots/{id}` | Update label, price, time or `offered` under schedule checks. Reject a time change after a booking has referenced the slot or withdrawal while claimed. `200 SlotView` or `409`. |
-| `GET /vendor/bookings`, `GET /vendor/bookings/{id}` | Filter owned resources' bookings by `kind,status,carId,slotId`. Return a page or detail with operational fields. |
+| `GET /vendor/services`, `GET /vendor/services/{id}`, `POST /vendor/services`, `PUT /vendor/services/{id}` | List, read, create (201) or replace owned service. Set active false to deactivate. |
+| `GET /admin/services` | ADMIN only. Page all services with city and category filters. |
+| `GET /vendor/service-slots`, `POST /vendor/service-slots` | Page owned slots by serviceId and optional IST date or publish `{serviceId,startsAt}` → 201 with id. Supply a whole-minute ISO instant at least 15 minutes ahead. End and price are server-derived. Overlap returns 409. |
+| `PUT /vendor/service-slots/{id}/block` | Empty body. Withdraw an unclaimed slot (204). Claimed slots return 409. Publish a new slot to reschedule. |
+| `PUT /vendor/bookings/{id}/completion` | Empty body. Owned confirmed appointment after its end or replay (200), ineligible (409), inaccessible (404). |
+| `GET /vendor/bookings`, `GET /vendor/bookings/{id}` | Filter owned resources' bookings by `kind,status,from,to`. Return a page or detail with operational fields. |
 | `GET /vendor/earnings` | `from,to` UTC instants bound an end-time period `[from,to)`. Return `{currency,completedCount,grossEarnedMinor,byDay}` based on applied captures for completed bookings. |
 
 ## Administration
@@ -125,7 +133,7 @@ A service BookingView uses `slotId,startsAt,endsAt` and quantity 1. Derived paym
 | `GET /admin/vendors`, `PUT /admin/vendors/{id}/decision` | Page by approval state or submit `{decision,reason}` with APPROVED/REJECTED. Approval grants the vendor role in the same transaction. |
 | `GET /admin/cars`, `PUT /admin/cars/{id}/decision` | Page listings or approve/reject a submitted listing with the same decision DTO. |
 | `GET /admin/users`, `PATCH /admin/users/{id}/status` | Page users or submit `{status,reason}` with ACTIVE/DISABLED. Return a sanitized user view. |
-| `GET /admin/bookings`, `GET /admin/bookings/{id}` | Page/filter by state, resource kind or vendor, or inspect a booking and its timeline. |
+| `GET /admin/bookings`, `GET /admin/bookings/{id}` | Page by status, kind and start day range, or inspect a booking with payment status. |
 | `GET /admin/payments`, `GET /admin/payment-cases` | Payments accept optional `bookingId,page`. Cases accept `state=OPEN|RESOLVED,page`. Both return arrays of up to 25 rows. |
 | `POST /admin/payment-cases/{id}/reconcile` | `202` to retry provider correlation using the stored receipt/identifiers. A recovered mapping requeues verified events. |
 | `PUT /admin/payment-cases/{id}/resolution` | `{reference,note}` → `204` with the operator and decision retained in the case. A manual test refund requires a provider reference. Replaying the same resolution is safe. |

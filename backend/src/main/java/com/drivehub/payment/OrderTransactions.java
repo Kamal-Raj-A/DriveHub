@@ -26,7 +26,7 @@ class OrderTransactions {
     }
 
     private void owner(long user,long booking) {
-        if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM bookings WHERE id=? AND customer_id=? AND kind='RENTAL')",
+        if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM bookings WHERE id=? AND customer_id=?)",
                 Boolean.class,booking,user))) throw missing();
     }
     Local ownedOrder(long user,long booking) {

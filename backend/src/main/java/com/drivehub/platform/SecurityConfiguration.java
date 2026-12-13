@@ -60,6 +60,9 @@ class SecurityConfiguration {
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/cars","/api/v1/cars/filters","/api/v1/cars/*","/api/v1/cars/*/availability").permitAll();
                     routes.requestMatchers("/api/v1/vendor/cars","/api/v1/vendor/cars/**").hasRole("VENDOR");
                     routes.requestMatchers("/api/v1/admin/cars","/api/v1/admin/cars/**").hasRole("ADMIN");
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/services","/api/v1/services/*","/api/v1/service-slots").permitAll();
+                    routes.requestMatchers("/api/v1/vendor/services/**","/api/v1/vendor/service-slots/**","/api/v1/vendor/bookings/*/completion").hasRole("VENDOR");
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/admin/services").hasRole("ADMIN");
                     routes.requestMatchers("/api/v1/me/bookings","/api/v1/me/bookings/**").hasRole("CUSTOMER");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/vendor/bookings","/api/v1/vendor/bookings/*").hasRole("VENDOR");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/admin/bookings","/api/v1/admin/bookings/*").hasRole("ADMIN");

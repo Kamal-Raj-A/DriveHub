@@ -135,6 +135,129 @@ class PaymentIntegrationTest {
             var results=new ArrayList<T>();for(var job:work) results.add(job.get(45,TimeUnit.SECONDS));return results;
         }
     }
+    @Nested class Appointments {
+        static final String SERVICES="/api/v1/vendor/services", SLOTS="/api/v1/vendor/service-slots";
+        final Instant start=Instant.now().plus(Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        Map<String,Object> input(boolean active) {
+            return Map.of("name","Detail wash","location","Bay 1","category","CAR_WASH","description","Exterior wash",
+                    "durationMinutes",30,"priceMinor",25000,"active",active);
+        }
+        long service(Actor owner) throws Exception {
+            var r=call(owner,post(SERVICES),input(true));
+            assertThat(r.status).isEqualTo(201);
+            return r.body.path("id").asLong();
+        }
+        Actor garage(String status) {
+            var owner=actor("VENDOR");
+            db.update("INSERT INTO vendors(owner_user_id,business_name,city,approval_status) VALUES (?,'Workshop','Pune',?)",owner.id,status);
+            return owner;
+        }
+        Response publish(Actor owner,long id,Instant at) throws Exception {
+            return call(owner,post(SLOTS),Map.of("serviceId",id,"startsAt",at));
+        }
+        long slot(Actor owner) throws Exception {
+            var r=publish(owner,service(owner),start);
+            assertThat(r.status).isEqualTo(201);
+            return r.body.path("id").asLong();
+        }
+        Response reserve(Actor who,long slot,String key) throws Exception {
+            return call(who,post("/api/v1/me/bookings/services").header("Idempotency-Key",key),Map.of("slotId",slot));
+        }
+        long book(Actor who,long slot) throws Exception {
+            var r=reserve(who,slot,UUID.randomUUID().toString());
+            assertThat(r.status).isEqualTo(201);
+            return r.body.path("id").asLong();
+        }
+        @Test void eligibilityOwnershipAndSchedule() throws Exception {
+            assertThat(call(garage("PENDING"),post(SERVICES),input(true)).status).isEqualTo(403);
+            long id=service(vendor);
+            var otherOwner=garage("APPROVED");
+            assertThat(call(otherOwner,put(SERVICES+"/"+id),input(false)).status).isEqualTo(404);
+            assertThat(publish(otherOwner,id,start).status).isEqualTo(404);
+            assertThat(publish(vendor,id,Instant.EPOCH).status).isEqualTo(400);
+            assertThat(publish(vendor,id,start.plusSeconds(1)).status).isEqualTo(400);
+            var a=publish(vendor,id,start);
+            assertThat(a.status).isEqualTo(201);
+            assertThat(publish(vendor,id,start.plusSeconds(1800)).status).isEqualTo(201);
+            assertThat(call(otherOwner,put(SLOTS+"/"+a.body.path("id").asText()+"/block"),null).status).isEqualTo(404);
+            String path="/api/v1/services/"+id;
+            assertThat(call(null,get(path),null).status).isEqualTo(200);
+            assertThat(call(null,get("/api/v1/services?city=Pune&category=CAR_WASH&size=1"),null).body.path("items").get(0).path("id").asLong()).isEqualTo(id);
+            assertThat(call(null,get("/api/v1/service-slots?serviceId="+id),null).body.path("totalElements").asInt()).isEqualTo(2);
+            assertThat(call(vendor,put(SERVICES+"/"+id),input(false)).status).isEqualTo(200);
+            assertThat(call(null,get(path),null).status).isEqualTo(404);
+            assertThat(reserve(buyer,a.body.path("id").asLong(),"inactive").status).isEqualTo(409);
+        }
+        @Test void overlappingPublicationAndLegacyOverlappingHolds() throws Exception {
+            long a=service(vendor), b=service(vendor);
+            assertThat(race(2,i->()->publish(vendor,i==0?a:b,start.plusSeconds(i*60)).status)).containsExactlyInAnyOrder(201,409);
+            // Simulate an imported interval bypassing publication checks.
+            db.update("""
+                    INSERT INTO service_slots(vendor_id,service_id,label,location,starts_at,ends_at,price_minor,offered)
+                    SELECT vendor_id,IF(service_id=?, ?, ?),label,location,starts_at,ends_at,price_minor,TRUE FROM service_slots WHERE service_id IN (?,?)
+                    """,a,b,a,a,b);
+            long x=num("SELECT id FROM service_slots WHERE service_id=?",a),y=num("SELECT id FROM service_slots WHERE service_id=?",b);
+            assertThat(race(2,i->()->reserve(i==0?buyer:other,i==0?x:y,"overlap").status)).containsExactlyInAnyOrder(201,409);
+            book(buyer,slot(garage("APPROVED")));
+        }
+        @Test void fiftyCustomersOneBay() throws Exception {
+            long slot=slot(vendor);
+            var buyers=new ArrayList<Actor>();
+            for(int i=0;i<50;i++) buyers.add(actor("CUSTOMER"));
+            var results=race(50,i->()->reserve(buyers.get(i),slot,"stress").status);
+            long active=num("SELECT COUNT(*) FROM bookings WHERE slot_id=? AND status IN ('PENDING','CONFIRMED')",slot);
+            long claims=num("SELECT COUNT(*) FROM slot_claims WHERE slot_id=?",slot);
+            long orphan=num("SELECT COUNT(*) FROM slot_claims c LEFT JOIN bookings b ON b.id=c.booking_id AND b.slot_id=c.slot_id AND b.status IN ('PENDING','CONFIRMED') WHERE c.slot_id=? AND b.id IS NULL",slot);
+            System.out.printf("SERVICE STRESS 201=%d 409=%d active=%d claims=%d orphan=%d%n",Collections.frequency(results,201),Collections.frequency(results,409),active,claims,orphan);
+            assertThat(Collections.frequency(results,201)).isOne();
+            assertThat(Collections.frequency(results,409)).isEqualTo(49);
+            assertThat(active).isOne();assertThat(claims).isOne();assertThat(orphan).isZero();
+        }
+        @Test void blockVersusReservation() throws Exception {
+            long slot=slot(vendor);
+            var results=race(2,i->()->i==0?reserve(buyer,slot,"race").status:call(vendor,put(SLOTS+"/"+slot+"/block"),null).status);
+            assertThat(results).isIn(List.of(201,409),List.of(409,204));
+            assertThat(num("SELECT COUNT(*) FROM slot_claims WHERE slot_id=?",slot)).isEqualTo(results.getFirst()==201?1:0);
+        }
+        @Test void snapshotReplayCaptureAndCompletion() throws Exception {
+            long slot=slot(vendor);
+            var result=reserve(buyer,slot,"key");
+            booking=result.body.path("id").asLong();
+            assertThat(result.status).isEqualTo(201);
+            assertThat(reserve(buyer,slot,"key").status).isEqualTo(200);
+            assertThat(reserve(buyer,slot+1,"key").status).isEqualTo(409);
+            assertThat(call(vendor,put(SLOTS+"/"+slot+"/block"),null).status).isEqualTo(409);
+            db.update("UPDATE maintenance_services SET name='Changed',price_minor=900 WHERE id=(SELECT service_id FROM service_slots WHERE id=?)",slot);
+            var snapshot=call(buyer,get(url()),null).body;
+            assertThat(snapshot.path("totalMinor").asLong()).isEqualTo(25000);
+            assertThat(snapshot.path("service").asText()).isEqualTo("Detail wash");
+            ready();
+            for(int i=0;i<2;i++) assertThat(send("svc"+booking,"payment.captured",capture())).isEqualTo(204);
+            assertThat(state()).isEqualTo("CONFIRMED");
+            assertThat(num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=? AND applied_order_id IS NOT NULL",payment)).isOne();
+            String end="/api/v1/vendor/bookings/"+booking+"/completion";
+            assertThat(call(buyer,put(end),null).status).isEqualTo(403);
+            assertThat(call(garage("APPROVED"),put(end),null).status).isEqualTo(404);
+            assertThat(call(vendor,put(end),null).status).isEqualTo(409);
+            db.update("UPDATE bookings SET starts_at=UTC_TIMESTAMP()-INTERVAL 1 HOUR,ends_at=UTC_TIMESTAMP()-INTERVAL 30 MINUTE WHERE id=?",booking);
+            assertThat(call(vendor,put(end),null).status).isEqualTo(200);
+            assertThat(state()).isEqualTo("COMPLETED");
+            assertThat(num("SELECT COUNT(*) FROM slot_claims WHERE slot_id=?",slot)).isZero();
+        }
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.ValueSource(booleans={true,false})
+        void lateCaptureProtectsReplacement(boolean expire) throws Exception {
+            long slot=slot(vendor);
+            booking=book(buyer,slot);ready();
+            if(expire) db.update("UPDATE bookings SET created_at=UTC_TIMESTAMP(6)-INTERVAL 15 MINUTE,expires_at=UTC_TIMESTAMP(6) WHERE id=?",booking);
+            else assertThat(call(buyer,put(url()+"/cancellation"),null).status).isEqualTo(200);
+            long replacement=book(other,slot);
+            assertThat(send("lateService"+booking,"payment.captured",capture())).isEqualTo(204);
+            assertThat(state()).isEqualTo(expire?"EXPIRED":"CANCELLED");
+            assertThat(num("SELECT booking_id FROM slot_claims WHERE slot_id=?",slot)).isEqualTo(replacement);
+            assertThat(num("SELECT COUNT(*) FROM payment_cases c JOIN payment_orders o ON o.id=c.order_id WHERE o.booking_id=? AND c.state='OPEN'",booking)).isOne();
+        }
+    }
     @Test void concurrentOrderCreationAndOwnership() throws Exception {
         assertThat(call(other,post(url()+"/payment-order"),null).status).isEqualTo(404);
         assertThat(call(vendor,post(url()+"/payment-order"),null).status).isEqualTo(403);

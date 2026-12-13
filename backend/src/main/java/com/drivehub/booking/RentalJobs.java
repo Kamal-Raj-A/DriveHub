@@ -16,14 +16,14 @@ class RentalJobs {
         sweep("status='PENDING' AND expires_at<=UTC_TIMESTAMP(6)", "expires_at");
         sweep("status='CONFIRMED' AND ends_at<=UTC_TIMESTAMP(6)", "ends_at");
     }
-    private record Candidate(long car, long id) {}
+
     private void sweep(String due, String deadline) {
-        var candidates = jdbc.sql("SELECT car_id,id FROM bookings WHERE kind='RENTAL' AND " + due
-                + " ORDER BY " + deadline + ",id LIMIT 100").query((rs,n) -> new Candidate(rs.getLong(1), rs.getLong(2))).list();
+        var candidates = jdbc.sql("SELECT id FROM bookings WHERE " + due
+                + " ORDER BY " + deadline + ",id LIMIT 100").query(Long.class).list();
         for (var row : candidates) {
-            try { lifecycle.settleCandidate(row.car, row.id); }
+            try { lifecycle.settleCandidate(row); }
             catch (org.springframework.dao.TransientDataAccessException e) {
-                LoggerFactory.getLogger(RentalJobs.class).warn("Booking sweep will retry booking {}", row.id);
+                LoggerFactory.getLogger(RentalJobs.class).warn("Booking sweep will retry booking {}", row);
             }
         }
     }

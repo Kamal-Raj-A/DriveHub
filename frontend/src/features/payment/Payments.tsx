@@ -40,7 +40,7 @@ export function PayNow({booking}:{booking:string}) {
     if(!Checkout) throw new Error('Checkout is unavailable.')
     const result=await new Promise<Callback|undefined>(resolve=>{
       const widget=new Checkout({key:order.keyId,order_id:order.providerOrderId,amount:order.amountMinor,currency:order.currency,
-        name:'DriveHub',description:'Rental reservation #'+booking,handler:resolve,modal:{ondismiss:()=>resolve(undefined)}})
+        name:'DriveHub',description:'Reservation #'+booking,handler:resolve,modal:{ondismiss:()=>resolve(undefined)}})
       widget.on('payment.failed',()=>setMessage('Payment attempt failed. Retry in Checkout while your hold is active.'))
       setMessage('Complete payment in Razorpay Test Mode.')
       widget.open()
@@ -56,7 +56,7 @@ export function PayNow({booking}:{booking:string}) {
     <p role="status">{message}</p>{pay.error && <ErrorText error={pay.error}/>}</div>
 }
 
-type Payment={id:string;bookingId:string;providerPaymentId:string;providerOrderId:string;amountMinor:number;currency:string;status:string;applied:boolean}
+type Payment={id:string;kind:string;bookingId:string;providerPaymentId:string;providerOrderId:string;amountMinor:number;currency:string;status:string;applied:boolean}
 type Review={id:string;bookingId:string|null;reason:string;state:string;providerPaymentId:string|null;providerOrderId:string|null;eventId:string|null;reference:string|null;resolution:string|null}
 
 export function PaymentHistory({admin=false}:{admin?:boolean}) {
@@ -66,7 +66,7 @@ export function PaymentHistory({admin=false}:{admin?:boolean}) {
   return <section className="grid gap-4"><h1 className="text-3xl font-semibold">{admin?'Platform payments':'Payment history'}</h1>
     {list.isPending && <p role="status">Loading payments…</p>}{list.error && <ErrorText error={list.error}/>}
     {list.data?.length===0 && <p className={panel}>No payments recorded.</p>}
-    {list.data?.map(p=><article className={panel} key={p.id}><strong>Rental #{p.bookingId} · {p.currency==='INR'?money(p.amountMinor/100):p.amountMinor+' minor units '+p.currency}</strong>
+    {list.data?.map(p=><article className={panel} key={p.id}><strong>{p.kind} #{p.bookingId} · {p.currency==='INR'?money(p.amountMinor/100):p.amountMinor+' minor units '+p.currency}</strong>
       <p>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p></article>)}
     <Pager page={page} next={list.data?.length===25} change={setPage}/>
     {admin && <ReviewQueue/>}</section>
@@ -88,7 +88,7 @@ function ReviewQueue() {
     {action.error && <ErrorText error={action.error}/>}
     {list.data?.length===0 && <p className={panel}>No cases in this queue.</p>}
     {list.data?.map(c=><div key={c.id} className={panel+' grid gap-2'}><strong>Case #{c.id} · {c.reason.replaceAll('_',' ')}</strong>
-      <p className="break-all">{[c.bookingId && 'Rental #'+c.bookingId,c.providerOrderId,c.providerPaymentId,c.eventId].filter(Boolean).join(' · ')}</p>
+      <p className="break-all">{[c.bookingId && 'Booking #'+c.bookingId,c.providerOrderId,c.providerPaymentId,c.eventId].filter(Boolean).join(' · ')}</p>
       {c.state==='OPEN'?<><Button className="w-fit" disabled={action.isPending} onClick={()=>action.mutate({id:c.id})}>Retry reconciliation</Button>
         <form className="grid gap-2" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);
           action.mutate({id:c.id,body:{reference:String(data.get('reference')),note:String(data.get('note'))}})}}>

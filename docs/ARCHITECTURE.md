@@ -39,7 +39,7 @@ The React client uses Router for customer, vendor and admin screens, TanStack Qu
 
 ## One inventory transaction
 
-Use short Spring service transactions with InnoDB and READ COMMITTED. For an inventory operation, lock the car or slot by primary key with `SELECT ... FOR UPDATE`, then any affected bookings in ascending ID order, then the local payment order and payment if required. A slot-definition change takes the vendor row first to serialize overlapping schedule edits, then the slot. A webhook worker may lock its own inbox row before this sequence. Other paths never wait for inbox rows while holding a resource lock. [InnoDB locking reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)
+Use short Spring service transactions with InnoDB and READ COMMITTED. For an inventory operation, lock the car for rentals or the vendor and then the slot for appointments with `SELECT ... FOR UPDATE`, then any affected bookings in ascending ID order, then the local payment order and payment if required. A slot-definition change takes the vendor row first to serialize overlapping schedule edits, then the slot. A webhook worker may lock its own inbox row before this sequence. Other paths never wait for inbox rows while holding a resource lock. [InnoDB locking reads](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html)
 
 1. Resolve the authenticated customer and an existing request key. Under the resource lock, check ownership/eligibility as applicable, approval, active status, dates and current rate. Re-read database UTC time after acquiring contended locks. Expire overdue holds for this resource and delete just their claims.
 2. For a fresh request, create the PENDING booking, store the agreed price and set `expiresAt = databaseNow + 15 minutes`. Insert every date in ascending order for a rental, or one slot claim for a service booking. Include the in-app notification in the commit. A vendor maintenance block uses the same car lock and car-day key.
@@ -70,6 +70,12 @@ An expiry/completion job scans indexed candidates about once a minute. Read cand
 Redis distributed locking is deferred. All writers already serialize on one indexed car row, and the database constraint protects every day even during a Redis outage. A second lock would add acquisition latency and lease failure modes. The booking test report records the measured behavior with Redis unreachable.
 
 The payment ledger calls `RentalLifecycle.lockForCapture` inside its payment transaction after verifying an event. It acquires the car and booking locks, settles overdue states, then returns the deadline, stored amount, currency, state and claim integrity. The caller must recheck the deadline when applying the capture and commit the payment effect and booking transition together.
+
+### Phase 7 implementation
+
+The servicing feature owns service terms and serializes calendar writes on the vendor primary key. This stable row exists even when the calendar is empty. Half-open overlap checks run under that lock across all services, including offered times hidden by deactivation. The same lock precedes slot, booking, claim and financial locks for reservations, release and capture. A second interval check on claims protects imported overlapping IDs. Independent vendors do not share a bay lock.
+
+The booking feature reuses the transaction retry and idempotency path, database clock, notification write and worker. A service holds one slot instead of a range of days. The shared capture transaction checks claim ownership via the composite foreign key. A late payment goes to review and cannot reclaim a released slot. Razorpay calls run outside these locks.
 
 ## Checkout across the provider boundary
 

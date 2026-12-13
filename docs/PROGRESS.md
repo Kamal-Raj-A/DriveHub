@@ -121,8 +121,15 @@ On 13 December 2026 a ₹10 rental passed the real Razorpay Test Mode flow in Ch
 
 ### 7 · Service-slot bookings
 
-- [ ] Publish non-overlapping vendor slots and apply the shared payment/lifecycle rules.
-- [ ] With independent MySQL connections, show one winner per slot and successful rebooking after release.
+Local Phase 6 checkpoint `61c4d0a`. Flyway V5 adds the service catalog and slot and booking snapshot fields. The existing payment, history and reconciliation paths now cover both booking kinds. External Razorpay webhook delivery remains pending for final integration.
+
+- [x] Provide public service search, IST slot selection, vendor catalog and scheduling, and admin monitoring.
+- [x] Verify signed service capture replay, late payments, safe replacement and completion permissions.
+- [x] Run Maven verification with 39 passing tests and zero skips. The 50-customer service race produced one creation, 49 conflicts and one valid claim. Clean frontend installation, lint, typecheck and build passed. See the [test report](SERVICE_BOOKING_TEST_REPORT.md).
+
+- [x] Verify vendor publication, mobile reservation through Pay Now, vendor and admin visibility, cancellation and rental detail in Chrome on a disposable stack. No external service payment was attempted.
+- [x] Publish non-overlapping vendor slots and apply the shared payment/lifecycle rules.
+- [x] With independent MySQL connections, show one winner per slot and successful rebooking after release.
 
 ### 8 · Role-based web application
 
