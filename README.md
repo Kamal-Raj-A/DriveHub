@@ -2,7 +2,11 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 7 · Service appointments.** Customers can pay for an appointment or rental through hosted Checkout and see the verified result in My Bookings and Payment history. Admins can inspect captures, reconcile uncertain orders and record manual refund reviews. See the [payment verification report](docs/PAYMENT_TEST_REPORT.md).
+**Phase 8 · Marketplace and dashboards.** Open My account for customer activity, vendor metrics or platform monitoring. The bell shows booking and business updates. Completed bookings accept one review. Admins publish or hide reviews with a reason. An inactive car stays private until its owner requests reactivation in My Fleet and an admin approves it again. Existing listings are unchanged.
+
+[Phase 8 verification and operating notes](docs/PHASE8_TEST_REPORT.md) cover Test Mode analytics, Redis limits, upgrade checks and dependency findings. The landing page uses an original DriveHub vector illustration in `frontend/public/coast.svg`. Featured listings and workshop services come from the API.
+
+**Payments and service appointments.** Customers can pay for an appointment or rental through hosted Checkout and see the verified result in My Bookings and Payment history. Admins can inspect captures, reconcile uncertain orders and record manual refund reviews. See the [payment verification report](docs/PAYMENT_TEST_REPORT.md).
 
 ## The intended customer journey
 

@@ -52,7 +52,7 @@ export function PayNow({booking}:{booking:string}) {
     },token)
     setMessage(verified.disposition==='PROCESSED'?'Payment verified.':verified.disposition==='REVIEW'?'Payment is under review.':'Awaiting provider capture.')
   },onSettled:()=>Promise.all(['bookings','payments','cases'].map(k=>cache.invalidateQueries({queryKey:[k]})))})
-  return <div className="mt-3 grid gap-2"><Button className="w-fit bg-blue-700" disabled={pay.isPending} onClick={()=>pay.mutate()}>Pay Now</Button>
+  return <div className="mt-3 grid gap-2"><Button className="w-full bg-blue-700 py-3 sm:w-56" disabled={pay.isPending} onClick={()=>pay.mutate()}>Pay Now</Button>
     <p role="status">{message}</p>{pay.error && <ErrorText error={pay.error}/>}</div>
 }
 
@@ -64,10 +64,11 @@ export function PaymentHistory({admin=false}:{admin?:boolean}) {
   const [page,setPage]=useState(0)
   const list=useQuery({queryKey:['payments',user?.id,admin,page],queryFn:()=>request<Payment[]>((admin?'/admin':'/me')+'/payments?page='+page,'GET',undefined,token)})
   return <section className="grid gap-4"><h1 className="text-3xl font-semibold">{admin?'Platform payments':'Payment history'}</h1>
+    <p>Razorpay Test Mode · Applied payments are recorded against their original reservation.</p>
     {list.isPending && <p role="status">Loading payments…</p>}{list.error && <ErrorText error={list.error}/>}
     {list.data?.length===0 && <p className={panel}>No payments recorded.</p>}
     {list.data?.map(p=><article className={panel} key={p.id}><strong>{p.kind} #{p.bookingId} · {p.currency==='INR'?money(p.amountMinor/100):p.amountMinor+' minor units '+p.currency}</strong>
-      <p>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p></article>)}
+      <p className="status" data-state={p.applied?'CONFIRMED':''}>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p></article>)}
     <Pager page={page} next={list.data?.length===25} change={setPage}/>
     {admin && <ReviewQueue/>}</section>
 }
@@ -80,7 +81,7 @@ function ReviewQueue() {
   const [state,setState]=useState('OPEN'),[page,setPage]=useState(0)
   const cache=useQueryClient()
   const list=useQuery({queryKey:['cases',state,page],queryFn:()=>request<Review[]>('/admin/payment-cases?state='+state+'&page='+page,'GET',undefined,token)})
-  const action=useMutation({mutationFn:({id,body}:{id:string;body?:Record<string,string>})=>request('/admin/payment-cases/'+id+
+  const action=useMutation({mutationFn:({id,body}:{id:string;body?:Record<string,string|boolean>})=>request('/admin/payment-cases/'+id+
     (body?'/resolution':'/reconcile'),body?'PUT':'POST',body,token),onSuccess:()=>cache.invalidateQueries({queryKey:['cases']})})
   return <section className="grid gap-4"><h2 className="text-2xl font-semibold">Reconciliation and refund reviews</h2>
     <label>Case status<select className={field} value={state} onChange={e=>{setState(e.target.value);setPage(0)}}><option>OPEN</option><option>RESOLVED</option></select></label>
@@ -91,10 +92,11 @@ function ReviewQueue() {
       <p className="break-all">{[c.bookingId && 'Booking #'+c.bookingId,c.providerOrderId,c.providerPaymentId,c.eventId].filter(Boolean).join(' · ')}</p>
       {c.state==='OPEN'?<><Button className="w-fit" disabled={action.isPending} onClick={()=>action.mutate({id:c.id})}>Retry reconciliation</Button>
         <form className="grid gap-2" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);
-          action.mutate({id:c.id,body:{reference:String(data.get('reference')),note:String(data.get('note'))}})}}>
+          action.mutate({id:c.id,body:{refundConfirmed:data.has('refund'),reference:String(data.get('reference')),note:String(data.get('note'))}})}}>
           <label>Dashboard reference<input required maxLength={120} name="reference" className={field}/></label>
           <label>Resolution note<input required maxLength={500} name="note" className={field}/></label>
-          <Button variant="outline" className="w-fit" disabled={action.isPending}>Record reviewed outcome</Button></form></>:
+          {c.reason==='PAID_CANCELLATION'&&<label><input type="checkbox" name="refund"/> I verified the full Test Mode refund in Razorpay</label>}
+          <Button type="submit" variant="outline" className="w-fit" disabled={action.isPending}>Record reviewed outcome</Button></form></>:
         <p>{c.resolution} · {c.reference}</p>}</div>)}
     <Pager page={page} next={list.data?.length===25} change={setPage}/></section>
 }

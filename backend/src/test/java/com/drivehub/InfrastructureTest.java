@@ -49,6 +49,17 @@ class InfrastructureTest {
     }
 
     @Autowired MockMvc mvc;
+
+    @Test void redisThrottleIgnoresForwardedAddress() throws Exception {
+        for(int i=0;i<16;i++){
+            var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/register")
+                    .with(req->{req.setRemoteAddr("192.0.2.4");return req;}).header("X-Forwarded-For","192.0.2."+i)
+                    .contentType("application/json").content("{}")).andReturn().getResponse();
+            assertThat(response.getStatus()).isEqualTo(i==15?429:400);
+            if(i==15) assertThat(response.getHeader("Retry-After")).isNotBlank();
+        }
+        assertThat(catalogRedis.hasKey("drivehub:limit:register:ip:192.0.2.4")).isTrue();
+    }
     @Autowired JdbcTemplate sql;
 
     @Test
@@ -289,6 +300,11 @@ class InfrastructureTest {
         mvc.perform(search).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.items[0].id").value(cheaper));
         org.mockito.Mockito.verify(catalogSql,org.mockito.Mockito.times(2)).sql(org.mockito.ArgumentMatchers.anyString());
+        for(var check:java.util.Map.of("/cars/"+id+"/reviews",2,"/admin/bookings",2,"/admin/dashboard",12).entrySet()){
+            org.mockito.Mockito.clearInvocations(catalogSql);
+            carCall(read,check.getKey(),admin,null).andExpect(status().isOk());
+            org.mockito.Mockito.verify(catalogSql,org.mockito.Mockito.times(check.getValue())).sql(org.mockito.ArgumentMatchers.anyString());
+        }
         mvc.perform(search.param("page","1")).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(id));
         carCall(delete,"/admin/cars/"+cheaper,admin,null).andExpect(status().isNoContent());
         carCall(read,"/cars/"+cheaper,null,null).andExpect(status().isNotFound());

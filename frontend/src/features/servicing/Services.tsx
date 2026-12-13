@@ -1,3 +1,4 @@
+import { Reviews } from '@/features/community/Community'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,11 +20,11 @@ function Categories(){
 }
 function Summary({item}:{item:Item}){
   return <div className="grid gap-2 break-words">
-    <p className="flex items-center gap-2 text-xs font-bold tracking-wider text-blue-700"><Wrench size={16}/> {item.category.replaceAll('_',' ')}</p>
+    <p className="flex items-center gap-2 w-fit rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold tracking-wider text-blue-800"><Wrench size={16}/> {item.category.replaceAll('_',' ')}</p>
     <h2 className="text-xl font-semibold">{item.name}</h2>
     <p>{item.vendor} · {item.city}</p><p className="text-slate-600">{item.description}</p>
     <p className="flex items-center gap-2 text-sm"><MapPin size={16}/>{item.location}</p>
-    <p className="flex items-center gap-2"><Clock3 size={16}/>{item.durationMinutes} min · <strong>{money(item.priceMinor/100)}</strong></p>
+    <p className="flex items-center gap-2"><Clock3 size={16}/>{item.durationMinutes} min · <strong className="text-lg text-blue-800">{money(item.priceMinor/100)}</strong></p>
   </div>
 }
 export function Services({area='public'}:{area?:'public'|'vendor'|'admin'}){
@@ -167,5 +168,6 @@ export function Schedule({vendor=false}:{vendor?:boolean}){
           !user?<Link className={link} to="/login">Sign in to reserve</Link>:<p>Use a customer account to reserve.</p>}
       </aside>}
     </div>
+    {!vendor && <div className="lg:col-span-2"><Reviews scope={'services/'+id}/></div>}
   </section>
 }

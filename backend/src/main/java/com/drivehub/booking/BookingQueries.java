@@ -52,16 +52,17 @@ class BookingQueries {
                 .query(this::map).optional().orElseThrow(Bookings::missing);
     }
 
-    Page list(Access access, Kind kind, Status status, LocalDate from, LocalDate to, int page, int size) {
+    Page list(Access access, Kind kind, boolean upcoming, Status status, LocalDate from, LocalDate to, int page, int size) {
         if (from != null && to != null && !from.isBefore(to)) throw invalid("End of filter must follow its start.");
         var params = new HashMap<String,Object>();
         String where = scope(access, params);
+        if(upcoming) where+=" AND starts_at>=UTC_TIMESTAMP(6)";
         if (kind != null) { where += " AND kind=:kind"; params.put("kind",kind.name()); }
         if (status != null) { where += " AND (" + STATE + ")=:state"; params.put("state", status.name()); }
         if (from != null) { where += " AND COALESCE(start_date,DATE(starts_at+INTERVAL 330 MINUTE))>=:fromDate"; params.put("fromDate", from); }
         if (to != null) { where += " AND COALESCE(start_date,DATE(starts_at+INTERVAL 330 MINUTE))<:toDate"; params.put("toDate", to); }
         long total = jdbc.sql("SELECT COUNT(*) FROM bookings" + where).params(params).query(Long.class).single();
-        var items = jdbc.sql(SELECT + where + " ORDER BY created_at DESC,id DESC LIMIT :size OFFSET :offset")
+        var items = jdbc.sql(SELECT + where + (upcoming?" ORDER BY starts_at,id":" ORDER BY created_at DESC,id DESC")+" LIMIT :size OFFSET :offset")
                 .params(params).param("size",size).param("offset",(long)page * size).query(this::map).list();
         return new Page(items, page, size, total);
     }

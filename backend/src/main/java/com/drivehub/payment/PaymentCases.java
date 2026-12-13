@@ -14,6 +14,17 @@ public class PaymentCases {
                 INSERT INTO payment_cases(case_key,reason,event_id,order_id,payment_id,state,created_at)
                 VALUES (?,?,?,?,?,'OPEN',UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE id=id
                 """,key,reason,event,order,payment);
+        if(order!=null && key.startsWith("refund:")) notifyReview(db,db.queryForObject("SELECT id FROM payment_cases WHERE case_key=?",Long.class,key),"opened");
+    }
+    static void notifyReview(JdbcTemplate db,long id,String state) {
+        db.update("""
+                INSERT INTO notifications(recipient_user_id,booking_id,event_key,message,destination,created_at)
+                SELECT b.customer_id,b.id,CONCAT('review:',c.id,':',?),CONCAT('Payment review ',?,' · Booking #',b.id),
+                CONCAT('/me/bookings/',b.id),UTC_TIMESTAMP(6) FROM payment_cases c
+                JOIN payment_orders o ON o.id=c.order_id JOIN bookings b ON b.id=o.booking_id
+                WHERE c.id=? AND c.reason IN ('PAID_CANCELLATION','LATE_CAPTURE','SECOND_CAPTURE')
+                ON DUPLICATE KEY UPDATE event_key=notifications.event_key
+                """,state,state,id);
     }
     public boolean requestRefund(long booking) {
         var applied=db.query("""

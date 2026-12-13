@@ -1,39 +1,45 @@
-import { CarFront } from 'lucide-react'
-import { Link, Outlet } from 'react-router'
-
+import { CarFront, LayoutDashboard } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/features/auth/context'
 import { home } from '@/features/auth/api'
+import { NoticeBell } from '@/features/community/Community'
+import { ApiStatus } from '@/features/status/ApiStatus'
 
-export function AppLayout() {
-  const { user, logout } = useAuth()
-  return (
-    <>
-      <header className="border-b border-border bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap gap-4 items-center px-5 py-4">
-          <Link to="/" className="inline-flex items-center gap-2 rounded text-lg font-bold focus-visible:outline-2 focus-visible:outline-offset-4">
-            <CarFront size={22} aria-hidden="true" /> DriveHub
-          </Link>
-          <nav aria-label="Account" className="ml-auto flex flex-wrap items-center gap-4 text-sm font-semibold text-primary">
-            <Link to="/cars">Explore Cars</Link>
-            <Link to="/services">Explore Services</Link>
-            {user?.roles.includes('VENDOR') && <Link to="/vendor/services">My Services</Link>}
-            {user?.roles.includes('ADMIN') && <Link to="/admin/services">Service catalog</Link>}
-            {user ? <>
-              {user.roles.includes('VENDOR') && <Link to="/vendor/fleet">My Fleet</Link>}
-              {user.roles.includes('ADMIN') && <Link to="/admin/cars">Car listings</Link>}
-              {user.roles.includes('CUSTOMER') && <Link to="/me/bookings">My Bookings</Link>}
-              {user.roles.includes('VENDOR') && <Link to="/vendor/bookings">Vendor bookings</Link>}
-              {user.roles.includes('ADMIN') && <Link to="/admin/bookings">Platform bookings</Link>}
-              {user.roles.includes('CUSTOMER') && <Link to="/me/payments">Payment history</Link>}
-              {user.roles.includes('ADMIN') && <Link to="/admin/payments">Payments and reviews</Link>}
-              <Link to={home(user)}>My account</Link>
-              {user.roles.includes('CUSTOMER') && <Link to="/customer">Customer</Link>}
-              <Link to="/" onClick={logout}>Sign out</Link>
-            </> : <><Link to="/login">Sign in</Link><Link to="/register">Register</Link></>}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto grid max-w-6xl gap-5 px-5 py-8 sm:py-12"><Outlet /></main>
-    </>
-  )
+const admin=[['/admin','Overview'],['/admin/cars','Car listings'],['/admin/services','Service catalog'],['/admin/bookings','Platform bookings'],['/admin/payments','Payments and reviews'],['/admin/reviews','Review moderation']]
+const vendor=[['/vendor','Overview'],['/vendor/fleet','My Fleet'],['/vendor/services','My Services'],['/vendor/bookings','Vendor bookings']]
+export function AppLayout(){
+  const {user,logout}=useAuth()
+  const path=useLocation().pathname
+  const links=path.startsWith('/admin')&&user?.roles.includes('ADMIN')?admin:path.startsWith('/vendor')&&user?.roles.includes('VENDOR')?vendor:null
+  return <>
+    <header className="border-b border-border bg-white">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <Link to="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+          <span className="rounded-xl bg-blue-700 p-2 text-white"><CarFront size={22}/></span><span>Drive<span className="text-blue-700">Hub</span></span>
+        </Link>
+        <nav aria-label="Marketplace" className="order-last flex w-full flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold md:order-none md:w-auto">
+          <NavLink to="/cars">Explore Cars</NavLink><NavLink to="/services">Explore Services</NavLink>
+          {user?.roles.includes('CUSTOMER')&&<><NavLink to="/me/bookings">My Bookings</NavLink><NavLink to="/me/payments">Payment history</NavLink></>}
+        </nav>
+        <nav aria-label="Account" className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+          {user?<><NoticeBell/><Link to={home(user)} className="flex items-center gap-1 text-blue-700"><LayoutDashboard size={16}/>My account</Link>
+            {user.roles.includes('CUSTOMER')&&home(user)!=='/customer'&&<Link to="/customer">Customer</Link>}
+            <Link to="/" onClick={logout}>Sign out</Link></>:<><Link to="/login">Sign in</Link><Link to="/register" className="rounded-lg bg-blue-700 px-4 py-2 text-white">Register</Link></>}
+        </nav>
+      </div>
+    </header>
+    <main className={'mx-auto grid min-h-[72vh] max-w-7xl items-start gap-6 px-4 py-6 sm:px-6 sm:py-9 '+(links?'lg:grid-cols-[210px_minmax(0,1fr)]':'grid-cols-1')}>
+      {links&&<nav aria-label="Workspace" className="flex flex-wrap gap-1 rounded-2xl bg-slate-950 p-3 text-sm font-semibold text-white lg:sticky lg:top-5 lg:grid">
+        {links.map(([to,name])=><NavLink key={to} end to={to} className={({isActive})=>'rounded-lg px-3 py-3 '+(isActive?'bg-blue-600':'hover:bg-slate-800')}>{name}</NavLink>)}
+      </nav>}
+      <div className="grid min-w-0 gap-5"><Outlet/></div>
+    </main>
+    <footer className="mt-12 bg-slate-950 px-6 py-10 text-sm text-slate-300">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
+        <strong className="text-xl text-white">DriveHub</strong><Link to="/cars">Car rentals</Link><Link to="/services">Vehicle care</Link>
+        {!user&&<Link to="/register/vendor">Become a vendor</Link>}<span>India · INR · Test Mode</span>
+      </div>
+      {import.meta.env.DEV&&<details className="mx-auto mt-6 max-w-7xl"><summary>System status</summary><ApiStatus/></details>}
+    </footer>
+  </>
 }

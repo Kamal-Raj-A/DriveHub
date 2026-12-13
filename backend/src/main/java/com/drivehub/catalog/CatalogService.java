@@ -115,8 +115,24 @@ class CatalogService {
         jdbc.sql("UPDATE cars SET approval_status=:state,decided_by=:admin,decided_at=UTC_TIMESTAMP(6),decision_reason=:reason WHERE id=:id")
                 .param("state",review.decision().name()).param("admin",admin)
                 .param("reason",review.reason()==null ? "" : review.reason().strip()).param("id",id).update();
+        jdbc.sql("""
+                INSERT INTO notifications(recipient_user_id,event_key,message,destination,created_at)
+                SELECT v.owner_user_id,UUID(),CONCAT(c.make,' ',c.model,' · ',c.approval_status),'/vendor/fleet',UTC_TIMESTAMP(6)
+                FROM cars c JOIN vendors v ON v.id=c.vendor_id WHERE c.id=?
+                """).param(id).update();
         changed();
         return cars.listing(id);
+    }
+
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Listing reactivate(long id,long vendor) {
+        lock(id,vendor);
+        var listing=cars.owned(id,vendor);
+        if(listing.active()) throw conflict("INVALID_STATE","This listing is already active.");
+        jdbc.sql("UPDATE cars SET active=TRUE,approval_status='PENDING',decided_by=NULL,decided_at=NULL,decision_reason=NULL WHERE id=?")
+                .param(id).update();
+        changed();
+        return cars.owned(id,vendor);
     }
 
     @Transactional(isolation=Isolation.READ_COMMITTED)

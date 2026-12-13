@@ -60,7 +60,7 @@ The availability preview also returns `unitPriceMinor` and `quantity` for the pr
 
 ## Customer bookings, checkout and reviews
 
-The following table includes later-phase contract targets. Reviews are planned. Shared checkout, payment progress and paid cancellation are implemented.
+The following table includes later-phase contract targets. Verified reviews are implemented. Shared checkout, payment progress and paid cancellation are implemented.
 
 | Method and path | Input | Success and business outcomes |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ The following table includes later-phase contract targets. Reviews are planned. 
 | `POST /me/bookings/{id}/payment-order` | Empty body | `201` on creation or `200` for an existing usable order. Fields are `providerOrderId,keyId,amountMinor,currency,expiresAt`. `202` with status and retry delay for an in-flight/ambiguous intent. An ineligible or expired booking returns `409`. |
 | `POST /me/bookings/{id}/payment-verification` | `{razorpay_order_id,razorpay_payment_id,razorpay_signature}` | Owner only. Returns 200 with `disposition` PROCESSED, IGNORED or REVIEW after signature verification and server lookup. Invalid signatures return 401. |
 | `GET /me/payments` | Optional `bookingId,page` | Own payment attempts, newest first. Array with up to 25 rows containing booking, provider references, minor amount, currency, provider status and applied flag. |
-| `POST /me/bookings/{id}/review` | `{rating,text}` | `201 ReviewView` awaiting moderation. Duplicate review or ineligible booking returns `409`. |
+| `POST /me/bookings/{id}/review` | `{rating,text}` | `201` empty body, review awaiting moderation. Duplicate review or ineligible booking returns `409`. |
 | `GET /me/notifications`, `PUT /me/notifications/{id}/read` | Page or empty body | `200` notification page or `204` after idempotently marking an owned item read. |
 
 Scope `Idempotency-Key` to the authenticated customer across both hold routes. Use 1–64 ASCII characters. Store a hash of the normalized booking kind, resource and dates alongside the booking. Repeat the same key after a connection loss to receive the same booking ID and its current state. Different input under the same key returns `409 IDEMPOTENCY_KEY_REUSED`. An inventory conflict rolls back the attempted create. The payment-order route itself uses the one-order-per-booking key. The browser can poll booking detail and repeat the order request for checkout fields.
@@ -109,6 +109,17 @@ A new hold at a daily rate of ₹1,500 returns `201`. The customer pays for two 
 
 A service BookingView uses `service,pickup,slotId,startsAt,endsAt,canComplete` (pickup stores the workshop location) and quantity 1. Derived payment states are NOT_STARTED, PROCESSING, ORDER_READY, FAILED, CAPTURED and UNDER_REVIEW. Customer, vendor and admin booking DTOs include paymentStatus. Read `status` for the booking decision. A cancelled booking may still have money under review.
 
+## Phase 8 additions
+
+| Operation | Contract |
+| --- | --- |
+| `PUT /vendor/cars/{id}/reactivation` | Approved owner only, empty body. Returns active PENDING listing. Already active 409, inaccessible 404. |
+| `GET /me/reviews`, `GET /admin/reviews`, `GET /cars/{id}/reviews`, `GET /services/{id}/reviews`, `GET /vendors/{id}/reviews` | Zero-based page of 10. Returns items, totalElements and average (null if empty). Public rows include only published reviews and omit booking references. Optional admin state filter. |
+| `PUT /me/reviews/{id}` | Same body as submission. Rating 1–5, nonblank text up to 2000 characters. 204, resets to PENDING. Admin moderation requires a nonblank reason up to 500 characters and returns 204. |
+| `GET /me/notifications?page=0`, `PUT /me/notifications/read` | Authenticated inbox. Returns 20 items with id, message, destination, createdAt and read, plus global unread count. PUT marks all owned notices read and returns 204. |
+| `GET /vendor/dashboard`, `GET /admin/dashboard` | Scoped counts, statuses and trend. Optional inclusive IST from and to creation dates. Gross captured, Confirmed refunds, Net revenue and Pending refund review are integer paise. Trend rows contain day and gross in paise. |
+| Booking lists | `upcoming=true` restricts to future starts, nearest first. Combine with status and kind. |
+
 ## Vendor operations
 
 | Method and path | Request and result |
@@ -124,7 +135,7 @@ A service BookingView uses `service,pickup,slotId,startsAt,endsAt,canComplete` (
 | `PUT /vendor/service-slots/{id}/block` | Empty body. Withdraw an unclaimed slot (204). Claimed slots return 409. Publish a new slot to reschedule. |
 | `PUT /vendor/bookings/{id}/completion` | Empty body. Owned confirmed appointment after its end or replay (200), ineligible (409), inaccessible (404). |
 | `GET /vendor/bookings`, `GET /vendor/bookings/{id}` | Filter owned resources' bookings by `kind,status,from,to`. Return a page or detail with operational fields. |
-| `GET /vendor/earnings` | `from,to` UTC instants bound an end-time period `[from,to)`. Return `{currency,completedCount,grossEarnedMinor,byDay}` based on applied captures for completed bookings. |
+| Planned `GET /vendor/earnings` | `from,to` UTC instants bound an end-time period `[from,to)`. Return `{currency,completedCount,grossEarnedMinor,byDay}` based on applied captures for completed bookings. |
 
 ## Administration
 
@@ -136,7 +147,7 @@ A service BookingView uses `service,pickup,slotId,startsAt,endsAt,canComplete` (
 | `GET /admin/bookings`, `GET /admin/bookings/{id}` | Page by status, kind and start day range, or inspect a booking with payment status. |
 | `GET /admin/payments`, `GET /admin/payment-cases` | Payments accept optional `bookingId,page`. Cases accept `state=OPEN|RESOLVED,page`. Both return arrays of up to 25 rows. |
 | `POST /admin/payment-cases/{id}/reconcile` | `202` to retry provider correlation using the stored receipt/identifiers. A recovered mapping requeues verified events. |
-| `PUT /admin/payment-cases/{id}/resolution` | `{reference,note}` → `204` with the operator and decision retained in the case. A manual test refund requires a provider reference. Replaying the same resolution is safe. |
+| `PUT /admin/payment-cases/{id}/resolution` | `{reference,note,refundConfirmed?}` → `204` with the operator and decision retained in the case. A manual test refund requires a provider reference. Replaying the same resolution is safe. |
 | `GET /admin/reviews`, `PUT /admin/reviews/{id}/moderation` | Page by moderation state or submit `{state,reason}` with PUBLISHED/HIDDEN. |
 | `GET /admin/dashboard` | `from,to` → booking counts by state, applied captured amounts, open payment cases and pending approvals. Use transaction facts and label time windows. |
 

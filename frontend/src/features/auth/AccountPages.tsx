@@ -1,9 +1,12 @@
+import { lazy, Suspense } from 'react'
 import { Link, Navigate, Outlet } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { useAuth } from './context'
 import { home, request, type Application, type Role } from './api'
 
+const Customer=lazy(()=>import('./Insights').then(m=>({default:m.Customer})))
+const Insights=lazy(()=>import('./Insights').then(m=>({default:m.Insights})))
 export function Protected({ role, pending }: { role?: Role; pending?: boolean }) {
   const auth = useAuth()
   if (auth.loading) return <p role="status">Loading profile…</p>
@@ -20,7 +23,11 @@ export function Dashboard({ title }: { title: string }) {
     <p className="mt-3">{user?.displayName} · {user?.email}</p>
     {user?.vendorApplicationStatus && <p className="mt-4">Vendor application: {user.vendorApplicationStatus.toLowerCase()}</p>}
     {title === 'Vendor approval pending' && <Button className="mt-4" onClick={refresh}>Check approval</Button>}
-    {title === 'Admin dashboard' && <ApprovalQueue />}
+    <Suspense fallback={<p>Loading dashboard…</p>}>
+      {title==='Customer dashboard'&&<Customer/>}
+      {title==='Vendor dashboard'&&<Insights area="vendor"/>}
+      {title==='Admin dashboard'&&<><ApprovalQueue/><Insights area="admin"/></>}
+    </Suspense>
   </section>
 }
 function ApprovalQueue() {

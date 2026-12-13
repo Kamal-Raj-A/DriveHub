@@ -1,3 +1,4 @@
+import { Reviews } from '@/features/community/Community'
 import { ErrorText, Pagination } from '@/components/QueryFeedback'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -48,7 +49,7 @@ export function Explore() {
   }
   return <div className="grid gap-6 text-slate-950">
     <header className="rounded-3xl bg-slate-950 p-7 text-white sm:p-12"><h1 className="text-4xl font-semibold">Explore cars</h1>
-      <p className="mt-3 text-blue-100">Find a vehicle for your next trip.</p></header>
+      <p className="mt-3 text-blue-100">Choose your city and dates to see available vehicles. The return day is excluded.</p></header>
     <form key={query} onSubmit={submit} className={panel+' grid gap-4 sm:grid-cols-2 lg:grid-cols-4'}>
       {[['city','City',options.data?.cities],['make','Brand',options.data?.makes]].map(([key,label,values])=><label key={String(key)} className="grid gap-1 text-sm">{label as string}
         <input className={field} name={String(key)} list={String(key)+'-options'} defaultValue={params.get(String(key))||''}/>
@@ -70,10 +71,10 @@ export function Explore() {
     {cars.error && <ErrorText error={cars.error}/>}
     {cars.data && (cars.data.items.length ? <>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cars.data.items.map(car=><Link key={car.id} to={'/cars/'+car.id+(query?'?'+query:'')}
-        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:border-blue-600">
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-blue-600 hover:shadow-lg">
         <Image car={car}/><div className="p-5"><h2 className="text-xl font-semibold">{car.make} {car.model}</h2>
-          <p className="text-sm text-slate-600">{car.city} · {car.transmission} · {car.seats} seats</p>
-          <p className="mt-3 font-semibold text-blue-800">{money(car.dailyPrice)} / day</p></div>
+          <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{car.city} · {car.fuel} · {car.transmission} · {car.seats} seats</p>
+          <p className="mt-4 text-lg font-bold text-blue-800">{money(car.dailyPrice)} / day</p></div>
       </Link>)}</div>
       <Pagination page={cars.data.page} size={cars.data.size} total={cars.data.totalElements} go={page=>{const next=new URLSearchParams(params);next.set('page',String(page));setParams(next)}}/>
     </> : <p className={panel}>No cars match these filters.</p>)}
@@ -103,5 +104,6 @@ export function CarDetails() {
       {preview.data && <p role="status">{preview.data.available ? 'Available · Estimated total '+money((preview.data.quoteMinor??0)/100) : 'Unavailable for these dates.'}</p>}
       {preview.data && dates && <Reserve key={id+dates} id={car.id} dates={dates} preview={preview.data}/>}
     </form>
+    <Reviews scope={'cars/'+id}/>
   </article>
 }

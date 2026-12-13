@@ -52,18 +52,21 @@ class PaymentReports {
                     row.get("event_id"));
     }
     @Transactional
-    void resolve(long id,long admin,String note,String reference) {
-        var rows=db.queryForList("SELECT state,resolution,provider_reference FROM payment_cases WHERE id=? FOR UPDATE",id);
+    void resolve(long id,long admin,String note,String reference,boolean refundConfirmed) {
+        var rows=db.queryForList("SELECT state,resolution,provider_reference,reason,refund_confirmed+0 AS refunded FROM payment_cases WHERE id=? FOR UPDATE",id);
         if(rows.isEmpty()) throw OrderTransactions.missing();
         var row=rows.getFirst();
         if("RESOLVED".equals(row.get("state"))) {
-            if(note.equals(row.get("resolution")) && reference.equals(row.get("provider_reference"))) return;
+            if(refundConfirmed==(((Number)row.get("refunded")).intValue()==1) && note.equals(row.get("resolution")) && reference.equals(row.get("provider_reference"))) return;
             throw closed();
         }
+        if(refundConfirmed && !"PAID_CANCELLATION".equals(row.get("reason")))
+            throw new IdentityFailure(HttpStatus.BAD_REQUEST,"INVALID_CASE","Only applied cancellation refunds count against booking revenue.");
         db.update("""
                 UPDATE payment_cases SET state='RESOLVED',resolved_by=?,resolved_at=UTC_TIMESTAMP(6),
-                    resolution=?,provider_reference=? WHERE id=?
-                """,admin,note,reference,id);
+                    resolution=?,provider_reference=?,refund_confirmed=? WHERE id=?
+                """,admin,note,reference,refundConfirmed,id);
+        PaymentCases.notifyReview(db,id,"resolved");
     }
     private static IdentityFailure closed() { return new IdentityFailure(HttpStatus.CONFLICT,"CASE_CLOSED","This review is already closed."); }
 }

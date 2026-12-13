@@ -53,6 +53,11 @@ class SecurityConfiguration {
                     if (docs) routes.requestMatchers(HttpMethod.GET,"/v3/api-docs","/v3/api-docs/**","/swagger-ui.html","/swagger-ui/**").permitAll();
                     routes.requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/register/vendor","/api/v1/auth/login").permitAll();
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/me").authenticated();
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/cars/*/reviews","/api/v1/services/*/reviews","/api/v1/vendors/*/reviews").permitAll();
+                    routes.requestMatchers("/api/v1/me/notifications/**").authenticated();
+                    routes.requestMatchers("/api/v1/me/reviews/**").hasRole("CUSTOMER");
+                    routes.requestMatchers("/api/v1/admin/reviews/**","/api/v1/admin/dashboard").hasRole("ADMIN");
+                    routes.requestMatchers("/api/v1/vendor/dashboard").hasRole("VENDOR");
                     routes.requestMatchers("/api/v1/me/vendor-application").hasRole("CUSTOMER");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/vendor/profile").hasRole("VENDOR");
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/admin/vendor-applications").hasRole("ADMIN");

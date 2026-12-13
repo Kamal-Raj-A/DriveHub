@@ -57,10 +57,10 @@ class BookingController {
     }
 
     @GetMapping("/{area:me|vendor|admin}/bookings")
-    Page list(@AuthenticationPrincipal CurrentUser user, @PathVariable String area, @RequestParam(required=false) Kind kind, @RequestParam(required=false) Status status,
+    Page list(@AuthenticationPrincipal CurrentUser user, @PathVariable String area, @RequestParam(required=false) Kind kind, @RequestParam(defaultValue="false") boolean upcoming, @RequestParam(required=false) Status status,
               @RequestParam(required=false) LocalDate from, @RequestParam(required=false) LocalDate to,
               @RequestParam(defaultValue="0") @Min(0) int page, @RequestParam(defaultValue="20") @Min(1) @Max(100) int size) {
-        return queries.list(access(area,user),kind,status,from,to,page,size);
+        return queries.list(access(area,user),kind,upcoming,status,from,to,page,size);
     }
 
     private BookingQueries.Access access(String area, CurrentUser user) {

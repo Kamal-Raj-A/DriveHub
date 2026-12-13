@@ -44,6 +44,11 @@ class CatalogController {
         return service.edit(id,user.vendorId(),input);
     }
 
+    @PutMapping("/vendor/cars/{id}/reactivation")
+    Listing reactivate(@AuthenticationPrincipal CurrentUser user,@PathVariable long id) {
+        return service.reactivate(id,user.vendorId());
+    }
+
     @DeleteMapping("/vendor/cars/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) @SecurityRequirement(name="bearerJwt")
     void remove(@AuthenticationPrincipal CurrentUser user,@PathVariable long id) { service.deactivate(id,user.vendorId()); }
 

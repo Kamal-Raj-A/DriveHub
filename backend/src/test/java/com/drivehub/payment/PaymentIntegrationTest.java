@@ -135,6 +135,86 @@ class PaymentIntegrationTest {
             var results=new ArrayList<T>();for(var job:work) results.add(job.get(45,TimeUnit.SECONDS));return results;
         }
     }
+    @Test void reactivationRequiresOwnerAndFreshApproval() throws Exception {
+        var path="/api/v1/vendor/cars/"+car;
+        assertThat(call(vendor,delete(path),null).status).isEqualTo(204);
+        assertThat(call(buyer,put(path+"/reactivation"),null).status).isEqualTo(403);
+        Actor rival=actor("VENDOR");
+        db.update("INSERT INTO vendors(owner_user_id,business_name,city,approval_status) VALUES (?,'Other','Pune','APPROVED')",rival.id);
+        assertThat(call(rival,put(path+"/reactivation"),null).status).isEqualTo(404);
+        assertThat(call(vendor,put(path+"/reactivation"),null).body.path("approvalStatus").asText()).isEqualTo("PENDING");
+        assertThat(call(vendor,put(path+"/reactivation"),null).status).isEqualTo(409);
+        assertThat(call(null,get("/api/v1/cars/"+car),null).status).isEqualTo(404);
+        assertThat(call(actor("ADMIN"),put("/api/v1/admin/cars/"+car+"/decision"),Map.of("decision","APPROVED")).status).isEqualTo(200);
+        assertThat(call(null,get("/api/v1/cars/"+car),null).status).isEqualTo(200);
+        assertThat(state()).isEqualTo("PENDING");
+    }
+
+    @Test void reviewsRaceModerationAndEditing() throws Exception {
+        var input=Map.of("rating",4,"text","<b>Comfortable</b>");
+        assertThat(call(buyer,post(url()+"/review"),input).status).isEqualTo(409);
+        db.update("UPDATE bookings SET status='COMPLETED' WHERE id=?",booking);
+        assertThat(call(other,post(url()+"/review"),input).status).isEqualTo(404);
+        assertThat(call(buyer,post(url()+"/review"),Map.of("rating",6,"text","Bad")).status).isEqualTo(400);
+        assertThat(race(2,i->()->call(buyer,post(url()+"/review"),input).status)).containsExactlyInAnyOrder(201,409);
+        long id=num("SELECT id FROM reviews WHERE booking_id=?",booking);
+        var admin=actor("ADMIN");
+        String route="/api/v1/admin/reviews/"+id+"/moderation",feed="/api/v1/cars/"+car+"/reviews";
+        assertThat(call(vendor,put("/api/v1/me/reviews/"+id),input).status).isEqualTo(403);
+        assertThat(call(other,put("/api/v1/me/reviews/"+id),input).status).isEqualTo(404);
+        for(String op:List.of("PUBLISHED","HIDDEN")){
+            assertThat(call(admin,put(route),Map.of("state",op,"reason","Manual check")).status).isEqualTo(204);
+            var result=call(null,get(feed),null);
+            assertThat(result.status).isEqualTo(200);
+            assertThat(result.body.path("average").asInt()).isEqualTo(op.equals("PUBLISHED")?4:0);
+        }
+        assertThat(num("SELECT COUNT(*) FROM audit_log WHERE target_type='REVIEW' AND target_id=?",id)).isEqualTo(2);
+        assertThat(call(buyer,put("/api/v1/me/reviews/"+id),input).status).isEqualTo(204);
+        assertThat(call(buyer,get("/api/v1/me/reviews"),null).body.path("items").get(0).path("state").asText()).isEqualTo("PENDING");
+    }
+
+    @Test void inboxScopeAndReplay() throws Exception {
+        ready();
+        for(int i=0;i<2;i++)send("notice"+booking,"payment.captured",capture());
+        String path="/api/v1/me/notifications";
+        var data=call(buyer,get(path),null).body;
+        assertThat(data.path("unread").asLong()).isEqualTo(2);
+        String read=path+"/"+data.path("items").get(0).path("id").asText()+"/read";
+        assertThat(call(other,put(read),null).status).isEqualTo(404);
+        assertThat(call(buyer,put(read),null).status).isEqualTo(204);
+        assertThat(call(buyer,get(path),null).body.path("unread").asLong()).isOne();
+        assertThat(call(buyer,put(path+"/read"),null).status).isEqualTo(204);
+        assertThat(call(buyer,get(path),null).body.path("unread").asLong()).isZero();
+    }
+
+    @Test void dashboardIsolationAndRefund() throws Exception {
+        var admin=actor("ADMIN");
+        String path="/api/v1/vendor/dashboard";
+        assertThat(call(vendor,get("/api/v1/admin/dashboard"),null).status).isEqualTo(403);
+        assertThat(call(admin,get("/api/v1/admin/dashboard"),null).status).isEqualTo(200);
+        ready();send("dashboard"+booking,"payment.captured",capture());
+        send("extra"+booking,"payment.captured",new PaymentGateway.Evidence(payment+"extra",provider,25000,"INR","captured",true));
+        var counts=call(vendor,get(path),null).body.path("counts");
+        assertThat(counts.path("Gross captured").asLong()).isEqualTo(25000);
+        assertThat(counts.path("Reconciliation exceptions").asLong()).isOne();
+        var rival=actor("VENDOR");
+        db.update("INSERT INTO vendors(owner_user_id,business_name,city,approval_status) VALUES (?,'Other','Pune','APPROVED')",rival.id);
+        assertThat(call(rival,get(path),null).body.path("counts").path("Gross captured").asLong(-1)).isZero();
+        assertThat(call(buyer,put(url()+"/cancellation"),null).status).isEqualTo(200);
+        assertThat(call(vendor,get(path),null).body.path("counts").path("Pending refund review").asLong()).isEqualTo(25000);
+        long id=num("SELECT id FROM payment_cases WHERE case_key=?","refund:"+payment);
+        assertThat(call(admin,put("/api/v1/admin/payment-cases/"+id+"/resolution"),Map.of("reference","fixture","note","verified","refundConfirmed",true)).status).isEqualTo(204);
+        assertThat(call(vendor,get(path),null).body.path("counts").path("Net revenue").asLong(-1)).isZero();
+    }
+
+    @Test void redisOfflineLimitsOrders() throws Exception {
+        ready();
+        for(int i=1;i<30;i++) assertThat(order().status).isEqualTo(200);
+        assertThat(order().status).isEqualTo(429);
+        assertThat(send("offline"+booking,"payment.captured",capture())).isEqualTo(204);
+        assertThat(state()).isEqualTo("CONFIRMED");
+    }
+
     @Nested class Appointments {
         static final String SERVICES="/api/v1/vendor/services", SLOTS="/api/v1/vendor/service-slots";
         final Instant start=Instant.now().plus(Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);

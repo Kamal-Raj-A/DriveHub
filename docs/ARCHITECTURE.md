@@ -111,6 +111,14 @@ Verify `X-Razorpay-Signature` as HMAC-SHA256 over the exact request bytes with t
 
 The admin checks existing refunds in the test dashboard before issuing a manual refund and records the provider reference on the case. Recovering an order mapping requeues the verified event through the same guards. Resolving a case never directly confirms a booking. Keep card/payment instrument data and raw event bodies out of application storage and logs. [Razorpay payment fields](https://razorpay.com/docs/api/payments/entity/)
 
+## Phase 8 application boundaries
+
+The dashboard reads booking cohorts in one read-only transaction. The unique applied order joins once. Refund flags are checked through EXISTS so more case rows cannot multiply captured revenue. Live account roles determine the reporting scope. No authorization, inventory or reporting decision comes from a cache.
+
+The reviews controller locks the owned booking on creation. The UNIQUE booking key arbitrates retries. Edits re-enter moderation. The admin update and audit row share a transaction. Notification writes share the transaction of the event. One CONFIRMED notice covers payment capture and reservation confirmation. A 30-second poll refreshes the authenticated inbox.
+
+The MVC interceptor uses the matched route and authenticated identity after Spring Security. Redis Lua expires a counter on first use. A capped in-memory window handles temporary Redis failure. The signed payment webhook is outside the limited routes.
+
 ## Runtime and evidence
 
 Compose will run the frontend, API, MySQL 8.4 and Redis with health checks and a persistent database volume. Flyway owns DDL. Hibernate validates the schema on startup. Keep database/cache ports private in a shared deployment. Expose a minimal readiness check, redacted request IDs and counts of expired holds and open payment cases. Track the age of the oldest unprocessed event because worker delay can consume the balance of a valid hold. JUnit/Mockito cover individual decisions. Testcontainers verifies MySQL constraints and transactions, including restart and rollback scenarios.

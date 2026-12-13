@@ -131,18 +131,33 @@ Local Phase 6 checkpoint `61c4d0a`. Flyway V5 adds the service catalog and slot 
 - [x] Publish non-overlapping vendor slots and apply the shared payment/lifecycle rules.
 - [x] With independent MySQL connections, show one winner per slot and successful rebooking after release.
 
-### 8 · Role-based web application
+### 8 · Marketplace, dashboards and security
 
-- [ ] Complete customer registration/login, vendor application, search, checkout, authoritative status, cancellations and review screens.
-- [ ] Complete vendor inventory, calendar, booking and earnings screens and admin approvals, payments, moderation and dashboard.
+Phase 7 checkpoint `1f23895`. The owner reported a successful regular V4–V5 upgrade and an actual Test Mode rental capture of ₹7,499.64 on 13 December 2026. See [Phase 8 evidence](PHASE8_TEST_REPORT.md) for the redacted manual journey and separate automated results.
+
+- [x] Verify 46 backend tests including V5–V6 upgrade, approval recovery, concurrent reviews, inbox, analytics and Redis outage. Rerun rental, appointment and webhook contention tests.
+- [x] Verify clean npm install, lint, typecheck, production build and desktop/mobile Chrome journeys. npm audit changed from 10 findings to zero.
+- [x] Keep credentials ignored, preserve regular development records and defer publication.
+
+- [x] Complete customer registration/login, vendor application, search, checkout, authoritative status, cancellations and review screens.
+- [x] Complete vendor inventory, calendar, booking and earnings screens and admin approvals, payments, moderation and dashboard.
 - [ ] Test keyboard access, narrow screens, empty results, validation, conflicts and checkout recovery after login.
 
-### 9 · Reviews, caching, rate limiting and notifications
+#### Reviews, caching, rate limiting and notifications
 
-- [ ] Enforce one review per completed booking, moderate visibility and show one in-app notice per transition.
-- [ ] Cache public filter options, enforce rate limits and prove that loss of Redis cannot double-book inventory.
+- [x] Enforce one review per completed booking, moderate visibility and show one in-app notice per transition.
+- [x] Cache public filter options, enforce rate limits and prove that loss of Redis cannot double-book inventory.
 
-### 10 · Verification, delivery and documentation
+### 9 · Final verification, delivery and documentation
+
+- [ ] Verify an actual Razorpay Test Mode service payment.
+- [ ] Verify external signed webhook delivery with the checkout tab closed.
+- [ ] Repeat dependency security audit and review ESLint support.
+- [ ] Review Flyway 11.7.2 compatibility warning for MySQL 8.4.
+- [ ] Complete final end-to-end and accessibility verification.
+- [ ] Publish to [GitHub](https://github.com/Kamal-Raj-A/DriveHub) after approval.
+- [ ] Run and verify remote CI.
+- [ ] Finish deployment and documentation.
 
 - [ ] Run JUnit 5/Mockito and MySQL 8.4 Testcontainers through the wrapper, including migrations, bounded list queries and contention.
 - [ ] Run frontend lint/typecheck/build and validate Compose startup, persistent storage and environment-based configuration.

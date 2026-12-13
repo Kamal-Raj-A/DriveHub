@@ -59,10 +59,10 @@ class PaymentController {
                                        @RequestParam(defaultValue="0") @Min(0) int page) {return reports.reviews(state,page);}
     @PostMapping("/admin/payment-cases/{id}/reconcile") @ResponseStatus(HttpStatus.ACCEPTED)
     void retry(@PathVariable long id) {reports.retry(id);}
-    record Resolution(@NotBlank @Size(max=500) String note,@NotBlank @Size(max=120) String reference) {}
+    record Resolution(@NotBlank @Size(max=500) String note,@NotBlank @Size(max=120) String reference,boolean refundConfirmed) {}
     @PutMapping("/admin/payment-cases/{id}/resolution") @ResponseStatus(HttpStatus.NO_CONTENT)
     void resolve(@AuthenticationPrincipal CurrentUser user,@PathVariable long id,@Valid @RequestBody Resolution body) {
-        reports.resolve(id,user.id(),body.note().strip(),body.reference().strip());
+        reports.resolve(id,user.id(),body.note().strip(),body.reference().strip(),body.refundConfirmed());
     }
     @ExceptionHandler({PaymentGateway.Unavailable.class,org.springframework.dao.TransientDataAccessException.class,
             org.springframework.dao.DataAccessResourceFailureException.class,org.springframework.transaction.CannotCreateTransactionException.class})

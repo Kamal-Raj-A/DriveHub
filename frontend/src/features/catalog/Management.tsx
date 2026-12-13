@@ -18,8 +18,9 @@ export function Listings({admin=false}: {admin?:boolean}) {
   const list=useQuery({queryKey:['listings',path,status,active,page],queryFn:()=>request<Page<Listing>>(
     path+'?'+new URLSearchParams({page:String(page),...(status&&{status}),...(active&&{active})}), 'GET',undefined,token)})
   const action=useMutation({
-    mutationFn: ({id,decision,reason}:{id:string;decision?:string;reason?:string})=>decision
-      ? request(path+'/'+id+'/decision','PUT',{decision,reason},token)
+    mutationFn: ({id,decision,reason}:{id:string;decision?:string;reason?:string})=>decision==='REACTIVATE'
+      ? request(path+'/'+id+'/reactivation','PUT',undefined,token)
+      : decision ? request(path+'/'+id+'/decision','PUT',{decision,reason},token)
       : request(path+'/'+id,'DELETE',undefined,token),
     onSuccess: async()=>{await Promise.all(['listings','cars','car','catalog-options','availability'].map(key=>cache.invalidateQueries({queryKey:[key]})))},
   })
@@ -42,6 +43,9 @@ export function Listings({admin=false}: {admin?:boolean}) {
         <div><h2 className="text-xl font-semibold">{item.car.make} {item.car.model}</h2>
           <p className="mt-1 text-sm text-slate-600">{item.car.vendor} · {item.registration} · {item.car.city} · {money(item.car.dailyPrice)} / day</p>
           <p className="mt-2 font-medium text-blue-800">{item.approvalStatus} · {item.active?'Active':'Inactive'}</p>
+          {!item.active&&<p className="my-2 text-sm text-slate-600">Off the marketplace. The owner must request reactivation before an administrator can approve it.</p>}
+          {!admin&&!item.active&&<Button disabled={action.isPending} onClick={()=>action.mutate({id:item.car.id,decision:'REACTIVATE'})}>Request reactivation</Button>}
+          {item.active&&item.approvalStatus==='PENDING'&&<p>Awaiting administrator approval. Hidden from customers.</p>}
           {item.decisionReason&&<p>{item.decisionReason}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             {!admin&&<><Link className={link} to={'/vendor/fleet/'+item.car.id}>Edit car</Link>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { ReviewForm } from '@/features/community/Community'
 import { PayNow } from '@/features/payment/Payments'
 import { Button } from '@/components/ui/button'
 import { ApiError, request } from '@/features/auth/api'
@@ -94,7 +95,7 @@ export function BookingList({area}: {area:Area}) {
       {bookings.data.items.map(item=><Link key={item.id} to={path(area)+'/'+item.id}
         className={panel+' flex flex-wrap items-center justify-between gap-4 hover:border-blue-600'}>
         <div><h2 className="text-xl font-semibold">{item.service??item.vehicle}</h2><p>{item.kind} · {schedule(item)}</p></div>
-        <div><p className="font-semibold text-blue-800">{item.status}</p><p>{money(item.totalMinor/100)}</p></div>
+        <div><p className="status" data-state={item.status}>{item.status}</p><p>{money(item.totalMinor/100)}</p></div>
       </Link>)}
       <Pagination page={bookings.data.page} size={bookings.data.size} total={bookings.data.totalElements} go={p=>filter('page',String(p))}/>
     </>}
@@ -105,7 +106,7 @@ function Countdown({deadline}: {deadline:string}) {
   const [now,setNow]=useState(Date.now)
   useEffect(()=>{const interval=window.setInterval(()=>setNow(Date.now()),1000);return ()=>window.clearInterval(interval)},[])
   const seconds=Math.max(0,Math.ceil((Date.parse(deadline)-now)/1000))
-  return <p>Payment window remaining <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong></p>
+  return <p>Payment window remaining <strong className="ml-2 text-xl tabular-nums text-blue-900">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong></p>
 }
 
 export function BookingDetails({area}: {area:Area}) {
@@ -126,20 +127,23 @@ export function BookingDetails({area}: {area:Area}) {
     {detail.isPending && <p role="status">Loading reservation…</p>}
     {detail.error && <ErrorText error={detail.error}/>}
     {b && <section className={panel+' grid gap-4'}>
-      <p className="font-semibold text-blue-800">{b.kind} · Reservation #{b.id} · {b.status}</p>
+      <p className="status" data-state={b.status}>{b.kind} · Reservation #{b.id} · {b.status}</p>
       <h1 className={heading}>{b.service??b.vehicle}</h1><p>{b.kind==='SERVICE'?'Location':'Pickup at'} {b.pickup}</p>
       <p>{schedule(b)}</p>
       <div className="border-y border-slate-200 py-4">{b.kind==='RENTAL' && <p>{b.quantity} day(s) × {money(b.unitPriceMinor/100)}</p>}
         <p className="text-xl font-semibold">Total {money(b.totalMinor/100)}</p></div>
       {b.status==='PENDING' && <div className="rounded-xl bg-blue-50 p-4"><Countdown deadline={b.expiresAt}/>
         <p>Unpaid holds expire automatically.</p>{area==='me' && <PayNow booking={b.id}/>}</div>}
-      <p>Payment status · {b.paymentStatus.replaceAll('_',' ')}</p>
+      {b.status==='CONFIRMED'&&<p className="rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-900">Payment verified. Your reservation is confirmed.</p>}
+      {b.paymentStatus==='UNDER_REVIEW'&&<p className="rounded-xl bg-amber-50 p-4">A payment or refund is under review. Check notifications for updates.</p>}
+      <p>Test Mode · Payment status · {b.paymentStatus.replaceAll('_',' ')}</p>
       {area==='me' && b.canCancel && <Button className="w-fit" variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>
         {cancel.isPending?'Cancelling…':b.status==='CONFIRMED'?'Cancel and request refund review':'Cancel unpaid booking'}</Button>}
       {area==='vendor' && b.kind==='SERVICE' && b.status==='CONFIRMED' && <>
         <p>Completion is available after the appointment ends.</p>
         <Button className="w-fit" disabled={!b.canComplete || complete.isPending} onClick={()=>complete.mutate()}>Complete appointment</Button>
         {complete.error && <ErrorText error={complete.error}/>}</>}
+      {area==='me'&&b.status==='COMPLETED'&&<details><summary className="cursor-pointer font-semibold text-blue-700">Review this booking</summary><ReviewForm booking={b.id}/></details>}
       {cancel.error && <ErrorText error={cancel.error}/>}
     </section>}
   </article>
