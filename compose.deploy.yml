@@ -1,0 +1,68 @@
+name: drivehub-deploy
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+services:
+  mysql:
+    <<: *runtime
+    image: mysql:8.4
+    networks: [data]
+    environment:
+      MYSQL_DATABASE: drivehub
+      MYSQL_USER: drivehub
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+    volumes: [mysql-data:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u drivehub drivehub -Nse 'SELECT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  redis:
+    <<: *runtime
+    image: redis:7.4.7-alpine
+    networks: [data]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
+    user: redis
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      retries: 20
+  backend:
+    <<: *runtime
+    build: ./backend
+    networks: [data, app]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      JDBC_URL: "jdbc:mysql://mysql:3306/drivehub?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=REQUIRED"
+      MYSQL_USER: drivehub
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
+      JWT_SIGNING_SECRET: ${JWT_SIGNING_SECRET:?required}
+      RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-false}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  web:
+    <<: *runtime
+    build: ./frontend
+    networks: [app]
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8090}:8080"
+networks:
+  app: {}
+  data:
+    internal: true
+volumes:
+  mysql-data: {}
+  redis-data: {}

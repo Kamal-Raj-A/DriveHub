@@ -62,3 +62,12 @@ logs/
 
 # Local dependency cache
 .npm-cache/
+
+# Private exports and local diagnostic captures
+/backups/
+/dumps/
+*.dump
+*.sql.gz
+*.bak
+*.har
+*.trace.zip

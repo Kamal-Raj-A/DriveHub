@@ -1,6 +1,6 @@
-# Planned REST contract
+# DriveHub REST contract
 
-Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Service bookings and shared Razorpay Test Mode payments are implemented. Reporting routes are planned. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
+Base path `/api/v1`. Health, identity, vendor onboarding, car catalog and rental reservations are implemented. Service bookings and shared Razorpay Test Mode payments are implemented. Vendor and admin dashboards, reviews and notifications are implemented. Separate vendor earnings and user administration routes remain design targets. JSON uses camelCase, IDs are opaque strings on the wire, currency amounts are integer paise, rental dates are `YYYY-MM-DD` and instants are ISO 8601 UTC. Accept the fields defined for the operation. The server supplies the actor, vendor ownership, booking status and payable amount.
 
 Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vendor routes require an active approved vendor and restrict each query to that vendor. Customer routes scope by principal. Public reads enforce publication and vendor eligibility. Paged lists accept zero-based `page` and `size` (default 20, maximum 100) and return `{items, page, size, totalElements}` with a stable ID tie-breaker. Use allow-listed sort fields.
 
@@ -29,7 +29,7 @@ Authenticated routes use `Authorization: Bearer <access-token>` over HTTPS. Vend
 
 Public registration accepts only the documented DTO fields. Unknown fields such as `role` or `roles` return 400. The public vendor form uses `POST /auth/register/vendor` with `displayName,email,password,businessName,city`. The account and PENDING application commit together. Existing customers can use `POST /me/vendor-application`. `UserView` contains `id,displayName,email,roles,vendorApplicationStatus`. Registration returns 201. A duplicate normalized email returns 409. Login failures for unknown, disabled and incorrect credentials share a generic 401 response.
 
-Approved vendors can read their own application through `GET /vendor/profile`. Administrators can read up to 100 pending applications in ID order through `GET /admin/vendor-applications` and use `PUT /admin/vendors/{id}/decision` to approve or reject. This bounded queue supports onboarding in Phase 3. Platform-wide reporting belongs to later phases. Decision rows retain the admin ID, timestamp and reason. An identical repeated decision is idempotent.
+Approved vendors can read their own application through `GET /vendor/profile`. Administrators can read up to 100 pending applications in ID order through `GET /admin/vendor-applications` and use `PUT /admin/vendors/{id}/decision` to approve or reject. The queue returns pending applications only. The admin dashboard provides platform totals. Decision rows retain the admin ID, timestamp and reason. An identical repeated decision is idempotent.
 
 Use the login token in Swagger UI's Bearer authorization control. Missing, expired, malformed or invalidly signed credentials return 401. A verified token belonging to a disabled account or a caller lacking the required role returns 403. All protected routes read live authorization state. Logout clears browser memory and private query caches. The API has no refresh or revocation endpoint.
 
@@ -37,7 +37,7 @@ Use the login token in Swagger UI's Bearer authorization control. Missing, expir
 
 CarInput requires `registration,make,model,year,vehicleType,fuel,transmission,seats,city,pickupLocation,dailyPrice,description,imageUrls`. The API validates decimal INR and stores integer paise. Responses include `dailyPrice` and `dailyRateMinor`. Only fleet and admin responses include registration and review metadata. Image URLs must use HTTPS and are loaded by the browser. Empty image lists use a built-in placeholder.
 
-Deactivate a listing with `DELETE /vendor/cars/{id}` or `DELETE /admin/cars/{id}`. Both return 204 and preserve existing blocks and reservations. Use `GET /admin/cars?status=PENDING&active=true` for a pending queue. A rejection requires a reason. Material edits return a listing to pending review. Price-only edits preserve approval. Deactivated listings remain withdrawn.
+Deactivate a listing with `DELETE /vendor/cars/{id}` or `DELETE /admin/cars/{id}`. Both return 204 and preserve existing blocks and reservations. Use `GET /admin/cars?status=PENDING&active=true` for a pending queue. A rejection requires a reason. Material edits return a listing to pending review. Price-only edits preserve approval. Deactivated listings remain private until owner reactivation and fresh admin approval.
 
 Date ranges require both endpoints, use an exclusive return date and cover 1–30 days. Public previews return a current quote for an available range. A vendor block conflicts atomically with any existing car-day claim. Unblocking removes only vendor blocks. Redis caches public filter options for 60 seconds with invalidation after listing changes. Search and date quotes read MySQL directly.
 
@@ -141,9 +141,9 @@ A service BookingView uses `service,pickup,slotId,startsAt,endsAt,canComplete` (
 
 | Method and path | Request and result |
 | --- | --- |
-| `GET /admin/vendors`, `PUT /admin/vendors/{id}/decision` | Page by approval state or submit `{decision,reason}` with APPROVED/REJECTED. Approval grants the vendor role in the same transaction. |
+| `GET /admin/vendor-applications`, `PUT /admin/vendors/{id}/decision` | Read up to 100 pending applications or submit `{decision,reason}` with APPROVED/REJECTED. Approval grants the vendor role in the same transaction. |
 | `GET /admin/cars`, `PUT /admin/cars/{id}/decision` | Page listings or approve/reject a submitted listing with the same decision DTO. |
-| `GET /admin/users`, `PATCH /admin/users/{id}/status` | Page users or submit `{status,reason}` with ACTIVE/DISABLED. Return a sanitized user view. |
+| Planned `GET /admin/users`, `PATCH /admin/users/{id}/status` | Page users or submit `{status,reason}` with ACTIVE/DISABLED. Return a sanitized user view. |
 | `GET /admin/bookings`, `GET /admin/bookings/{id}` | Page by status, kind and start day range, or inspect a booking with payment status. |
 | `GET /admin/payments`, `GET /admin/payment-cases` | Payments accept optional `bookingId,page`. Cases accept `state=OPEN|RESOLVED,page`. Both return arrays of up to 25 rows. |
 | `POST /admin/payment-cases/{id}/reconcile` | `202` to retry provider correlation using the stored receipt/identifiers. A recovered mapping requeues verified events. |
@@ -155,7 +155,7 @@ Admin decision writes return the updated DTO with `200` unless specified. Use pr
 
 ## Razorpay webhook and errors
 
-`POST /api/v1/webhooks/razorpay` accepts the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`. Authenticate with the dedicated Test Mode webhook secret. Return `204` after committing a verified event to the replayable inbox or recognizing a durable duplicate. Record a conflicting digest as a case and preserve the first event. Return `400` for a missing event ID or malformed signed payload, `401` for an invalid/missing signature and `503` for temporary storage failure. Known orders are processed in the receiving transaction. Unknown orders enter a durable retry queue. Requests exceeding 64 KiB return 413. Only payment.captured and payment.failed are processed. There is no browser confirmation endpoint. [Webhook decision table](ARCHITECTURE.md)
+`POST /api/v1/webhooks/razorpay` accepts the raw body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`. Authenticate with the dedicated Test Mode webhook secret. Return `204` after committing a verified event to the replayable inbox or recognizing a durable duplicate. Record a conflicting digest as a case and preserve the first event. Return `400` for a missing event ID or malformed signed payload, `401` for an invalid/missing signature and `503` for temporary storage failure. Known orders are processed in the receiving transaction. Unknown orders enter a durable retry queue. Requests exceeding 64 KiB return 413. Only payment.captured and payment.failed are processed. The browser may submit a signed checkout response for server-side provider lookup. A client response alone cannot confirm the booking. [Webhook decision table](ARCHITECTURE.md)
 
 Use `application/problem+json` for application errors. Include a correlation ID and allow-listed field errors for invalid DTOs. An inventory conflict can return the following body.
 

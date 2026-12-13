@@ -59,3 +59,7 @@ From `frontend/`, run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run
 ## Limits
 
 This is a contention and database-integrity test using a single application process. It does not measure network throughput, production latency percentiles or multi-host failover. Local Flyway reports a MySQL version-support warning while successfully applying all three migrations. Phase 6 must verify real captured payments and atomically apply the financial effect before allowing a reservation to become CONFIRMED.
+
+## Release follow-up
+
+This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the latest regression, V6 migration, hosted Test Mode service payment and pending external checks.

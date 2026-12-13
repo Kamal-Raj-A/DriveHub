@@ -150,18 +150,22 @@ Phase 7 checkpoint `1f23895`. The owner reported a successful regular V4–V5 up
 
 ### 9 · Final verification, delivery and documentation
 
-- [ ] Verify an actual Razorpay Test Mode service payment.
+13 December 2026 · Phase 8 checkpoint 606fc9c. [Final verification](FINAL_TEST_REPORT.md) records the regular V6 migration, isolated hosted service payment, security review, local CI-equivalent checks, screenshots and four-container rehearsal. [Deployment](DEPLOYMENT.md) covers the pending external webhook procedure. Publication requires owner approval.
+
+- [x] Verify an actual Razorpay Test Mode service payment.
 - [ ] Verify external signed webhook delivery with the checkout tab closed.
-- [ ] Repeat dependency security audit and review ESLint support.
-- [ ] Review Flyway 11.7.2 compatibility warning for MySQL 8.4.
-- [ ] Complete final end-to-end and accessibility verification.
+- [x] Repeat dependency security audit and review ESLint support.
+- [x] Review Flyway 11.7.2 compatibility warning for MySQL 8.4.
+- [x] Verify local role flows, desktop, tablet and mobile layouts, and basic keyboard navigation. See the final report for scope.
+- [ ] Complete independent accessibility and exhaustive interaction checks before public deployment.
+- [ ] Resolve or formally assess the three remaining Spring matches and select a supported maintenance path before public exposure.
 - [ ] Publish to [GitHub](https://github.com/Kamal-Raj-A/DriveHub) after approval.
 - [ ] Run and verify remote CI.
-- [ ] Finish deployment and documentation.
-
-- [ ] Run JUnit 5/Mockito and MySQL 8.4 Testcontainers through the wrapper, including migrations, bounded list queries and contention.
-- [ ] Run frontend lint/typecheck/build and validate Compose startup, persistent storage and environment-based configuration.
-- [ ] Add GitHub Actions CI for backend/frontend checks, update launch/recovery instructions and record actual results.
-- [ ] Demonstrate each role using application-created records. Rehearse the booking race, replay and late capture with redacted evidence.
+- [x] Prepare local deployment, security and demonstration documentation.
+- [x] Audit the 149-file release tree, Git history, frontend bundle and 13 screenshots. The only historical alert was an empty template assignment. See the [release audit](FINAL_TEST_REPORT.md#release-audit-scope).
+- [x] Run JUnit 5/Mockito and MySQL 8.4 Testcontainers through the wrapper, including migrations, bounded list queries and contention.
+- [x] Run frontend lint/typecheck/build and validate Compose startup, persistent storage and environment-based configuration.
+- [x] Prepare the pinned GitHub Actions workflow and document local launch, verification and recovery. Remote execution is pending.
+- [x] Demonstrate each role using application-created records. Rehearse the booking race, replay and late capture with redacted evidence.
 
 Record the date, command or scenario, observed result and any open issue when checking an implementation item. The [seven-day plan](IMPLEMENTATION_PLAN.md) sets the order and the [requirements](SRS.md) define acceptance.

@@ -85,3 +85,7 @@ The order's booking FK and the unique applied order on payments give each bookin
 V6 allows nullable notification booking references and statuses for non-lifecycle updates. Unique event_key supports business and case events, with message and destination fields. The existing booking/status uniqueness still protects confirmations. Unread, published review and booking activity indexes support inbox, moderation and reporting reads. Payment cases add refund_confirmed, default false. Earlier free-text resolutions do not imply refunds. Audit entries record review decisions, moderator, reason and time.
 
 The V1 baseline creates the agreed tables and dependencies. V2 extends cars with the model year, vehicle type, fuel, pickup location, description, JSON image URLs, creation time and admin decision fields. Legacy listings retain their original fields and can have null values for the new specifications until edited. Subsequent phases add behaviour through feature services and use new versioned migrations for schema changes. Use restrictive FKs for history, logical withdrawal for listings and disablement for users. Apply migrations to empty and previously migrated schemas and run Hibernate with `ddl-auto=validate`.
+
+## Release verification
+
+V1–V6 are the release baseline. The regular V5 database upgraded via Spring Boot Flyway and retained the account, vehicle, booking and applied capture counts. An isolated V5 upgrade test preserved its fixture user. See [verification details](FINAL_TEST_REPORT.md).

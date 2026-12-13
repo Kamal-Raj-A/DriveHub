@@ -42,3 +42,7 @@ These proposed policies bound the work for one developer. The 30-day cap limits 
 | N07 | Traceability | Follow one request through its booking ID, event disposition and any reconciliation case using redacted logs. Persist actor and time for admin decisions. Show that normal demo data created through the application survives a restart. |
 
 Use the [database design](DATABASE_DESIGN.md) for the enforcing constraints and the [progress checklist](PROGRESS.md) to record evidence. These are acceptance targets for implementation.
+
+## Acceptance status
+
+The [release evidence](FINAL_TEST_REPORT.md) distinguishes verified workflows from pending items. Dedicated administrator user management and completed-booking earnings exports remain future work. Dashboard totals use the documented creation-date cohort and applied payments.

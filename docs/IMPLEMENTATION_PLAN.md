@@ -31,3 +31,7 @@ Write tests with the feature they protect. By day three the booking race must be
 | Too much UI for one week | Build the payment-status screen and inventory paths first. Reuse forms/tables across roles. Use test fixtures only in test scopes and populate review/demo accounts through actual workflows. |
 
 The review should show the competing requests side by side, the winning inventory rows, then a repeated and a late webhook with their database outcomes. This explains the integrity guarantees more directly than a dashboard screenshot.
+
+## Delivery record
+
+This plan records initial estimates. Use [progress](PROGRESS.md) and the [final report](FINAL_TEST_REPORT.md) for the actual delivery sequence and remaining external approvals.

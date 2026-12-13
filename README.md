@@ -2,20 +2,26 @@
 
 DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
 
-**Phase 8 · Marketplace and dashboards.** Open My account for customer activity, vendor metrics or platform monitoring. The bell shows booking and business updates. Completed bookings accept one review. Admins publish or hide reviews with a reason. An inactive car stays private until its owner requests reactivation in My Fleet and an admin approves it again. Existing listings are unchanged.
+![DriveHub home with car search and live service listings](docs/screenshots/landing.png)
+
+[Run locally](#local-development) · [Demo guide](docs/DEMO_GUIDE.md) · [Deployment](docs/DEPLOYMENT.md) · [Final test report](docs/FINAL_TEST_REPORT.md) · [Security](docs/SECURITY.md)
+
+## Marketplace and dashboards
+
+Open My account for customer activity, vendor metrics or platform monitoring. The bell shows booking and business updates. Completed bookings accept one review. Admins publish or hide reviews with a reason. An inactive car stays private until its owner requests reactivation in My Fleet and an admin approves it again. Existing listings are unchanged.
 
 [Phase 8 verification and operating notes](docs/PHASE8_TEST_REPORT.md) cover Test Mode analytics, Redis limits, upgrade checks and dependency findings. The landing page uses an original DriveHub vector illustration in `frontend/public/coast.svg`. Featured listings and workshop services come from the API.
 
 **Payments and service appointments.** Customers can pay for an appointment or rental through hosted Checkout and see the verified result in My Bookings and Payment history. Admins can inspect captures, reconcile uncertain orders and record manual refund reviews. See the [payment verification report](docs/PAYMENT_TEST_REPORT.md).
 
-## The intended customer journey
+## Three roles, one reservation lifecycle
 
 1. An administrator approves a vendor and its car listing. The vendor publishes prices, blocks maintenance dates and offers service appointments.
 2. A customer selects dates or a service slot. The API snapshots the price and holds the inventory for 15 minutes. A rental from 10 to 12 March consumes the 10th and 11th. Another customer can pick up the car on the 12th.
 3. The backend creates a Razorpay Test Mode order. Checkout returns the customer to a booking status screen. A verified capture can confirm an eligible hold. An expired hold makes its inventory available to the next customer.
 4. Customers can cancel eligible bookings or review completed ones. Vendors see their bookings and earnings. Administrators can trace each payment decision and resolve exceptions.
 
-## Planned stack
+## Technology stack
 
 | Layer | Choices |
 | --- | --- |
@@ -25,6 +31,42 @@ DriveHub lets customers rent cars by the day and book vehicle-service appointmen
 | Integration and delivery | Razorpay Test Mode, Docker Compose, JUnit 5, Mockito, Testcontainers and GitHub Actions CI |
 
 One backend deployment gives a booking, its inventory claims and its payment decision a shared transaction boundary. MySQL holds the durable facts. Redis can restart without losing a reservation. See the transaction and failure examples in the [architecture](docs/ARCHITECTURE.md).
+
+## How the system works
+
+```mermaid
+flowchart LR
+  UI[React SPA] --> Edge[Nginx or Vite proxy]
+  Edge --> API[Spring Boot modular monolith]
+  API --> DB[(MySQL 8.4)]
+  API --> Cache[(Redis)]
+  API -->|Orders and capture lookup| RP[Razorpay Test Mode]
+  RP -. Signed webhook via approved HTTPS ingress .-> API
+```
+
+A rental locks its car and claims each occupied date, excluding the return day. A service locks the vendor before the slot and checks interval overlap across the whole bay. Unique claim keys defend against duplicate ownership. A cancellation or expiration releases only that booking’s claims in the same transaction. Retrying a request with the same customer, key and inputs returns the original booking.
+
+Checkout runs outside inventory transactions. A raw-body signed webhook or an authenticated provider lookup supplies capture evidence. The backend validates the order, amount, currency, status, deadline and claims. Event IDs deduplicate deliveries. One applied payment per order protects the financial effect even if another event ID arrives. Late captures go to manual review.
+
+### Measured results
+
+| Single-process experiment | Observed outcome |
+| --- | --- |
+| 100 customers racing for one rental | 1 creation, 99 conflicts |
+| 50 customers racing for one appointment | 1 creation, 49 conflicts |
+| 50 simultaneous signed deliveries | 50 acknowledgements and 1 applied payment |
+| 2 concurrent review submissions | 1 creation and 1 conflict |
+| 8 HTTP requests against the packaged API via Vite | 1 creation and 7 conflicts |
+
+The owner verified a ₹7,499.64 Test Mode rental capture. The isolated release check verified a ₹10 Test Mode service capture. Neither result proves external webhook delivery. The first four checks use MockMvc and disposable MySQL. These are correctness checks, not throughput estimates. [Test Mode service confirmation](docs/screenshots/confirmed.png) and [applied payment](docs/screenshots/payment.png) show the ₹10 hosted checkout result.
+
+### Interface tour
+
+| Customer | Operations |
+| --- | --- |
+| [Cars](docs/screenshots/cars.png) · [Vehicle details](docs/screenshots/vehicle.png) · [Rental](docs/screenshots/rental.png) | [Vendor dashboard](docs/screenshots/vendor.png) |
+| [Services](docs/screenshots/services.png) · [Appointment](docs/screenshots/appointment.png) | [Admin analytics](docs/screenshots/admin.png) |
+| [Customer dashboard](docs/screenshots/customer.png) · [Notifications](docs/screenshots/notifications.png) · [Reviews](docs/screenshots/reviews.png) | [Guided demo](docs/DEMO_GUIDE.md) |
 
 ## Project guide
 
@@ -74,10 +116,10 @@ The [booking test report](docs/BOOKING_TEST_REPORT.md) includes the reproducible
 
 ### Configure external delivery when an HTTPS deployment is available
 
-1. Use an approved HTTPS staging hostname serving this backend. Configure the same Test Mode merchant credentials and dedicated webhook secret there. Local checkout can verify payment via outbound provider calls while incoming delivery is pending.
+1. After separate approval, use [the restricted staging route](docs/DEPLOYMENT.md) for the webhook POST only. Keep the application private. Configure the same Test Mode merchant credentials and dedicated webhook secret there. Local checkout can verify payment via outbound provider calls while incoming delivery is pending.
 2. In the Razorpay dashboard select **Test Mode → Accounts & Settings → Website and app settings → Webhooks → Add New Webhook**. Enter `https://<your-staging-host>/api/v1/webhooks/razorpay`. Enter the same value configured as `RAZORPAY_WEBHOOK_SECRET` in the secret field.
 3. Select **payment.captured** and **payment.failed**, set the alert email, save and enable the webhook. Preserve the raw request bytes and both signature and event-ID headers at the HTTPS ingress. [Razorpay webhook setup](https://razorpay.com/docs/webhooks/setup-edit-payments/)
-4. Make a new Test Mode payment against that staging instance. Verify HTTP 204 delivery in Razorpay and compare the booking, applied payment and confirmation notice in DriveHub. Re-deliver an event if offered and verify that the counts stay at one. [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate-test/)
+4. Make a new Test Mode payment against that staging instance. With browser verification blocked and provider polling deferred, verify HTTP 204 at ingress and a matching provider delivery. Compare the booking, applied payment and confirmation notice in DriveHub. Re-deliver an event if offered and verify that the counts stay at one. [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate-test/)
 
 ## Sign in and test the three roles
 
@@ -113,6 +155,21 @@ if ($config -match '(?m)^JWT_SIGNING_SECRET=\r?$') {
 
 Passwords require at least 12 characters and at most 72 UTF-8 bytes. BCrypt uses cost 12. HS256 access tokens expire after 900 seconds by default. `JWT_TTL_SECONDS` accepts 1–3600 seconds. The browser keeps the token in memory and clears the private query cache on sign-out. Reload, logout and expiry require a fresh login. A token copied before logout stays valid until its expiry unless current account restrictions prevent access. Each protected request checks current roles and vendor approval in MySQL.
 
+## Docker deployment
+
+For the full stack follow [deployment and recovery](docs/DEPLOYMENT.md). With a private environment file ready, run `docker compose --env-file /path/to/private.env -f compose.deploy.yml up -d --build --wait`. The default address is http://127.0.0.1:8090. Only the web proxy publishes a loopback port.
+
+## Environment
+
+| Variables | Purpose |
+| --- | --- |
+| MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD, MYSQL_PORT | Development schema, app and database administrator credentials, host binding |
+| REDIS_PORT, REDIS_PASSWORD | Development cache port and password |
+| JWT_SIGNING_SECRET, JWT_TTL_SECONDS | Private Base64 signing key and token lifetime |
+| DEV_ADMIN_ENABLED, DEV_ADMIN_EMAIL, DEV_ADMIN_PASSWORD | Optional development bootstrap only |
+| RAZORPAY_ENABLED, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET | Optional Test Mode checkout and signed delivery |
+| WEB_PORT | Deployment loopback port |
+
 ## Local development
 
 Use JDK 21, Node 22.12 or later in the 22.x line, and Docker Desktop with Compose. Set the shell session's Java path if an older or newer installation takes precedence. For the verified Windows installation:
@@ -124,7 +181,7 @@ java -version
 docker compose version
 ```
 
-From the workspace root, copy `.env.example` to `.env` on first setup. Replace the three development password placeholders with separate private values and generate the signing key as described above. Set `MYSQL_PORT=3307` if 3306 cannot be bound. The API and Compose both read the same file.
+From the workspace root, copy `.env.example` to `.env` on first setup. Fill the three empty database and Redis password fields with separate private values and generate the signing key as described above. Set `MYSQL_PORT=3307` if 3306 cannot be bound. The API and Compose both read the same file.
 
 ```powershell
 if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
@@ -157,5 +214,9 @@ Run `.\mvnw.cmd -B -ntp verify` from `backend/` with Docker running. From `front
 
 Stop Spring Boot and Vite with Ctrl+C in their respective terminals. From the workspace root run `docker compose down`. Named volumes retain local data. MySQL reads its initial account settings when it initializes a new data directory.
 
+
+## Limitations and next steps
+
+This academic MVP uses one service bay per vendor, one business timezone, manual refund review and Razorpay Test Mode. External webhook delivery and remote CI are still pending. Future work includes supported framework upgrades, multi-bay scheduling, automated reconciliation controls and an independent accessibility review. See [security notes](docs/SECURITY.md) for the three remaining Spring advisory matches.
 
 Spring Boot 3.5.16 is the final open-source release of the requested 3.5.x line. Use that public patch for the academic MVP. Before an internet-facing production deployment, choose a supported release or arrange supported maintenance. [Spring release announcement](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/)

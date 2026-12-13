@@ -80,3 +80,7 @@ npm.cmd run build
 ```
 
 For the UI follow the README startup instructions. In separate sessions deactivate and resubmit a vendor vehicle, verify public absence, approve it as admin, then check the vendor inbox. Reserve a future appointment as a customer and verify the unpaid booking and cancellation in each dashboard. For review moderation use a completed Test Mode booking, submit a rating, publish it and then hide it. Verify that the public average updates after refreshing. Full accessibility, external delivery, service payment, remote CI and deployment remain final acceptance tasks.
+
+## Release follow-up
+
+This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the latest regression, V6 migration, hosted Test Mode service payment and pending external checks.

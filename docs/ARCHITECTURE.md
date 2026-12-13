@@ -121,4 +121,8 @@ The MVC interceptor uses the matched route and authenticated identity after Spri
 
 ## Runtime and evidence
 
-Compose will run the frontend, API, MySQL 8.4 and Redis with health checks and a persistent database volume. Flyway owns DDL. Hibernate validates the schema on startup. Keep database/cache ports private in a shared deployment. Expose a minimal readiness check, redacted request IDs and counts of expired holds and open payment cases. Track the age of the oldest unprocessed event because worker delay can consume the balance of a valid hold. JUnit/Mockito cover individual decisions. Testcontainers verifies MySQL constraints and transactions, including restart and rollback scenarios.
+The deployment Compose configuration runs the frontend, API, MySQL 8.4 and Redis with health checks and a persistent database volume. Flyway owns DDL. Hibernate validates the schema on startup. Keep database/cache ports private in a shared deployment. Expose a minimal readiness check, redacted request IDs and counts of expired holds and open payment cases. Track the age of the oldest unprocessed event because worker delay can consume the balance of a valid hold. JUnit/Mockito cover individual decisions. Testcontainers verifies MySQL constraints and transactions, including restart and rollback scenarios.
+
+## Release topology
+
+The [deployment stack](DEPLOYMENT.md) publishes only Nginx on loopback. It serves the Vite bundle and proxies the API to a non-root JVM. MySQL and Redis use persistent volumes on an internal network. The API retains outbound access for provider calls. Public ingress and repeat delivery acceptance are pending.
