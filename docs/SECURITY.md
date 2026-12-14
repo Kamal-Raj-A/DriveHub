@@ -9,7 +9,11 @@
 - [Rate limits](PHASE8_TEST_REPORT.md#request-limits) use authenticated IDs or the servlet peer address, ignoring arbitrary forwarding headers. Behind Nginx anonymous requests can share one quota. Configure a trusted gateway limit per client before public launch. Redis failure switches to bounded process-local counters. Inventory stays in MySQL.
 - Razorpay is Test Mode only. Only the test key ID and checkout fields belong in the browser. The API limits webhook bodies to 64 KiB and compares HMAC-SHA256 over the raw bytes before parsing. It checks event identity, order, amount, currency and capture evidence. Webhooks are excluded from ordinary user throttling. Limit connection volume at ingress without dropping legitimate retries. Keep the receipt, financial effect and booking transition in the database. Do not log raw bodies or secrets.
 
-## Dependency review · 13 December 2026
+## Phase 10A update
+
+The [remediation report](PHASE10A_REPORT.md) supersedes the dependency findings below for the local migration branch. Spring Framework 7.1.0 replaces the affected 6.2.19 runtime. Retain the historical risk register to explain the upgrade. Repeat audits against each release candidate before exposure.
+
+## Historical Phase 9 dependency review · 13 December 2026
 
 Clean npm installation and full and production-only audits reported zero known findings. ESLint 9.39.2 is deprecated. Migrate the lint toolchain separately after checking plugin peer ranges. CI uses the lockfile. These checks cannot establish absence of vulnerabilities.
 

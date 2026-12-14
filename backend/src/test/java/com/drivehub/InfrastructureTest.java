@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
@@ -29,7 +29,7 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 class InfrastructureTest {
     @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
+    static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
 
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.4.7-alpine"))
@@ -49,6 +49,17 @@ class InfrastructureTest {
     }
 
     @Autowired MockMvc mvc;
+
+    @Test void rejectsUnknownRegistrationFieldsAndCrossOriginAccess() throws Exception {
+        postJson("/auth/register", java.util.Map.of("displayName","Example","email","extra@example.invalid",
+                "password",password,"role","ADMIN"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/v1/admin/dashboard").header("Origin","https://other.example.invalid"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .doesNotExist("Access-Control-Allow-Origin"));
+    }
 
     @Test void redisThrottleIgnoresForwardedAddress() throws Exception {
         for(int i=0;i<16;i++){
@@ -112,7 +123,7 @@ class InfrastructureTest {
         assertThatThrownBy(() -> sql.update("INSERT INTO slot_claims VALUES (1, 2)"))
                 .isInstanceOf(DuplicateKeyException.class);
     }
-    @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
+    @Autowired tools.jackson.databind.ObjectMapper json;
     @Autowired org.springframework.security.oauth2.jwt.JwtEncoder signer;
     private final String password = "Only-for-disposable-tests-42";
 

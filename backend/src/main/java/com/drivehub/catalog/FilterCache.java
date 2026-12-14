@@ -1,7 +1,7 @@
 package com.drivehub.catalog;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -22,12 +22,12 @@ class FilterCache {
         try {
             String cached=redis.opsForValue().get(KEY);
             if (cached!=null) return json.readValue(cached,CatalogModels.Filters.class);
-        } catch (DataAccessException | JsonProcessingException ignored) {
+        } catch (DataAccessException | JacksonException ignored) {
             // A cache failure leaves MySQL available as the source of truth.
         }
         var options=cars.filters();
         try { redis.opsForValue().set(KEY,json.writeValueAsString(options),Duration.ofSeconds(60)); }
-        catch (DataAccessException | JsonProcessingException ignored) { }
+        catch (DataAccessException | JacksonException ignored) { }
         return options;
     }
 

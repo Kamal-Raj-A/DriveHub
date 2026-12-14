@@ -3,7 +3,7 @@ package com.drivehub.payment;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import com.drivehub.booking.RentalLifecycle;
 import java.time.*;
 import java.util.*;
@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -24,7 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.*;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest
@@ -32,7 +32,7 @@ import org.testcontainers.junit.jupiter.*;
 @ActiveProfiles("test")
 @Testcontainers
 class PaymentIntegrationTest {
-    @Container static final MySQLContainer<?> MYSQL=new MySQLContainer<>("mysql:8.4").withCommand("--log-bin-trust-function-creators=1");
+    @Container static final MySQLContainer MYSQL=new MySQLContainer("mysql:8.4").withCommand("--log-bin-trust-function-creators=1");
     static final String SECRET=UUID.randomUUID().toString(), WEBHOOK=UUID.randomUUID().toString();
     @DynamicPropertySource static void setup(DynamicPropertyRegistry p) {
         p.add("spring.datasource.url",MYSQL::getJdbcUrl);p.add("spring.datasource.username",MYSQL::getUsername);
@@ -363,6 +363,12 @@ class PaymentIntegrationTest {
         verify(gateway,times(1)).create(eq(receipt),eq(25000L));
     }
 
+    @Test void signedMalformedJsonCannotEnterInbox() throws Exception {
+        byte[] malformed="{".getBytes(StandardCharsets.UTF_8);
+        String event="malformed"+booking;
+        assertThat(webhook(event,malformed,sign(WEBHOOK,malformed))).isEqualTo(400);
+        assertThat(num("SELECT COUNT(*) FROM webhook_inbox WHERE event_id=?",event)).isZero();
+    }
     @Test void signaturesBindingsAndUncapturedLookup() throws Exception {
         ready();
         var bytes=payload("payment.captured",capture());

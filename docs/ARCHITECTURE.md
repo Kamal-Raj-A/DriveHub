@@ -125,4 +125,4 @@ The deployment Compose configuration runs the frontend, API, MySQL 8.4 and Redis
 
 ## Release topology
 
-The [deployment stack](DEPLOYMENT.md) publishes only Nginx on loopback. It serves the Vite bundle and proxies the API to a non-root JVM. MySQL and Redis use persistent volumes on an internal network. The API retains outbound access for provider calls. Public ingress and repeat delivery acceptance are pending.
+The Phase 10A API uses Java 21, Spring Boot 4.2 and Jackson 3. V1–V6 and the REST routes remain unchanged. Build stages target the builder architecture and copy a JVM archive or static assets into the target runtime. See [ARM evidence](PHASE10A_REPORT.md). The [deployment stack](DEPLOYMENT.md) publishes only Nginx on loopback. It serves the Vite bundle and proxies the API to a non-root JVM. MySQL and Redis use persistent volumes on an internal network. The API retains outbound access for provider calls. Public ingress and repeat delivery acceptance are pending.

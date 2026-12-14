@@ -1,6 +1,6 @@
 package com.drivehub.payment;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.drivehub.identity.IdentityFailure;
 import java.util.List;
 import org.springframework.http.HttpStatus;

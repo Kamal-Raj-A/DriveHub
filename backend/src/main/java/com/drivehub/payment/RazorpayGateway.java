@@ -1,6 +1,7 @@
 package com.drivehub.payment;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.*;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
@@ -31,7 +32,7 @@ class RazorpayGateway implements PaymentGateway {
             if(res.statusCode()/100!=2) throw new Unavailable("PROVIDER_HTTP_"+res.statusCode());
             return json.readTree(res.body());
         } catch(InterruptedException e) {Thread.currentThread().interrupt(); throw new Unavailable();}
-        catch(IOException e) {throw new Unavailable();}
+        catch(IOException | JacksonException e) {throw new Unavailable();}
     }
     private Order order(JsonNode n) {
         if (!n.path("id").asText("").matches("order_[A-Za-z0-9]{1,74}") || !n.path("amount").isIntegralNumber()

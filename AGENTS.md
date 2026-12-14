@@ -6,7 +6,7 @@ These instructions apply throughout the repository. Read the [requirements](docs
 
 - Phase 1 covers architecture, documentation and `.gitignore`. Begin a later phase when the project owner approves it. Keep system software installation and a GitHub push subject to the owner's explicit approval.
 - Deliver one end-to-end use case per change. Record completed evidence and outstanding work in the progress checklist. Update affected contracts and diagrams when behaviour changes.
-- Keep the requested stack. Target Java 21, pin a Spring Boot 3.5.x patch and commit the Maven Wrapper and npm lockfile with the scaffold. Use deterministic builds in CI. Use disposable test fixtures and create demonstration records through real application flows.
+- Keep the requested stack. Target Java 21, pin a supported Spring Boot 4.2.x patch and commit the Maven Wrapper and npm lockfile with the scaffold. Use deterministic builds in CI. Use disposable test fixtures and create demonstration records through real application flows.
 
 ## Backend and persistence
 
@@ -25,5 +25,5 @@ These instructions apply throughout the repository. Read the [requirements](docs
 ## Frontend and verification
 
 - Group React features under `frontend/`. Use typed API DTOs, React Router for navigation and TanStack Query for server state. Provide keyboard-accessible forms and usable loading, empty, conflict and error states at phone and desktop widths.
-- Test policy with JUnit 5 and Mockito. Use independent transactions against MySQL 8.4 Testcontainers for uniqueness, rollback and races. Verify webhook replays, timeouts, expiry and cross-vendor access. Use test-only fixtures for gateway calls in CI.
+- Test policy with Boot-managed JUnit Jupiter and Mockito. Use independent transactions against MySQL 8.4 Testcontainers for uniqueness, rollback and races. Verify webhook replays, timeouts, expiry and cross-vendor access. Use test-only fixtures for gateway calls in CI.
 - Once scaffolding exists, verify with the project's `mvnw verify` (Windows `mvnw.cmd verify`), `npm ci`, frontend lint/typecheck/build and a clean Compose startup. Record actual outcomes.

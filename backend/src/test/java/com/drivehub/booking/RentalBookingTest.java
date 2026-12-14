@@ -2,7 +2,7 @@ package com.drivehub.booking;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -11,7 +11,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.jwt.*;
@@ -19,7 +19,7 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.test.context.*;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 @SpringBootTest
@@ -27,7 +27,7 @@ import org.testcontainers.junit.jupiter.*;
 @ActiveProfiles("test")
 @Testcontainers
 class RentalBookingTest {
-    @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+    @Container static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withCommand("--log-bin-trust-function-creators=1");
     @DynamicPropertySource static void properties(DynamicPropertyRegistry p) {
         byte[] secret = new byte[32];

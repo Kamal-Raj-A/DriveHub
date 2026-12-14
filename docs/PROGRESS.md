@@ -35,7 +35,7 @@ Checks ran in PowerShell on Windows 11. A version on PATH establishes that the c
 | HTTP and browser | Direct and proxied health, Swagger UI, OpenAPI JSON and the landing page returned HTTP 200. Headless Chrome displayed API connected after a real response, retried successfully and fit a 360 px viewport. |
 | Backend checks | Maven Wrapper verify passed with two Testcontainers tests and zero failures or skips. Coverage includes health, documentation, denied routes and database uniqueness for car days and slot claims. |
 | Frontend checks | Clean npm ci, ESLint, TypeScript checking and the Vite production build passed. |
-| CI | GitHub Actions workflow configured for both projects. Remote execution is pending. |
+| CI | GitHub Actions workflow configured for both projects. Phase 9 CI passed. |
 
 - [x] Initialize Git locally. Add the environment template, localhost-only Compose services and named volumes.
 - [x] Add backend feature boundaries, environment profiles, controlled endpoint exposure, exception handling and a baseline migration.
@@ -150,7 +150,7 @@ Phase 7 checkpoint `1f23895`. The owner reported a successful regular V4–V5 up
 
 ### 9 · Final verification, delivery and documentation
 
-13 December 2026 · Phase 8 checkpoint 606fc9c. [Final verification](FINAL_TEST_REPORT.md) records the regular V6 migration, isolated hosted service payment, security review, local CI-equivalent checks, screenshots and four-container rehearsal. [Deployment](DEPLOYMENT.md) covers the pending external webhook procedure. Publication requires owner approval.
+13 December 2026 · Phase 8 checkpoint 606fc9c. [Final verification](FINAL_TEST_REPORT.md) records the regular V6 migration, isolated hosted service payment, security review, local CI-equivalent checks, screenshots and four-container rehearsal. [Deployment](DEPLOYMENT.md) covers the pending external webhook procedure. The approved Phase 9 release is published. Its rewritten Phase 8 parent is 1293fc9.
 
 - [x] Verify an actual Razorpay Test Mode service payment.
 - [ ] Verify external signed webhook delivery with the checkout tab closed.
@@ -158,14 +158,22 @@ Phase 7 checkpoint `1f23895`. The owner reported a successful regular V4–V5 up
 - [x] Review Flyway 11.7.2 compatibility warning for MySQL 8.4.
 - [x] Verify local role flows, desktop, tablet and mobile layouts, and basic keyboard navigation. See the final report for scope.
 - [ ] Complete independent accessibility and exhaustive interaction checks before public deployment.
-- [ ] Resolve or formally assess the three remaining Spring matches and select a supported maintenance path before public exposure.
-- [ ] Publish to [GitHub](https://github.com/Kamal-Raj-A/DriveHub) after approval.
-- [ ] Run and verify remote CI.
+- [x] Resolved the three Spring advisory matches locally in Phase 10A with Boot 4.2.0 and Framework 7.1.0.
+- [x] Published the approved Phase 9 source to [GitHub](https://github.com/Kamal-Raj-A/DriveHub) at bb1ee37 after replacing personal email attribution.
+- [x] Verified [Phase 9 CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) with 46 passing tests and a successful frontend job.
 - [x] Prepare local deployment, security and demonstration documentation.
 - [x] Audit the 149-file release tree, Git history, frontend bundle and 13 screenshots. The only historical alert was an empty template assignment. See the [release audit](FINAL_TEST_REPORT.md#release-audit-scope).
 - [x] Run JUnit 5/Mockito and MySQL 8.4 Testcontainers through the wrapper, including migrations, bounded list queries and contention.
 - [x] Run frontend lint/typecheck/build and validate Compose startup, persistent storage and environment-based configuration.
-- [x] Prepare the pinned GitHub Actions workflow and document local launch, verification and recovery. Remote execution is pending.
+- [x] Prepare the pinned GitHub Actions workflow and document local launch, verification and recovery. Phase 9 CI passed.
 - [x] Demonstrate each role using application-created records. Rehearse the booking race, replay and late capture with redacted evidence.
 
 Record the date, command or scenario, observed result and any open issue when checking an implementation item. The [seven-day plan](IMPLEMENTATION_PLAN.md) sets the order and the [requirements](SRS.md) define acceptance.
+
+### 10A · Local readiness · 14 December 2026
+
+- [x] [Migration and verification report](PHASE10A_REPORT.md). Java 21, Boot 4.2.0, 48 passing tests, successful frontend checks, OSV 3 → 0 and npm 0.
+- [x] Verified V6 upgrade from the Phase 9 image, fresh AMD64 loopback stack and one-time operator grant. Both temporary stacks stopped, volumes retained.
+- [x] Built all four ARM64 images. Trivy found no high or critical OS matches across the eight final platform images.
+- [x] [Private deployment and recovery plan](CLOUD_DEPLOYMENT.md). No public ingress or cloud provisioning.
+- [ ] Obtain approval before publication or provisioning. Verify the complete stack on native ARM, rehearse restore, review edge security and test provider delivery separately.

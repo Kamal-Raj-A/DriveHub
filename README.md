@@ -26,9 +26,9 @@ Open My account for customer activity, vendor metrics or platform monitoring. Th
 | Layer | Choices |
 | --- | --- |
 | Browser | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query and Recharts |
-| API | Java 21, Spring Boot 3.5.x, Maven Wrapper, Spring Security, JWT, Spring Data JPA, Hibernate, Bean Validation, MapStruct and springdoc OpenAPI/Swagger UI |
+| API | Java 21, Spring Boot 4.2.0, Maven Wrapper, Spring Security, JWT, Spring Data JPA, Hibernate, Bean Validation, MapStruct and springdoc OpenAPI/Swagger UI |
 | Persistence | MySQL 8.4 with InnoDB, schema changes through Flyway, Redis for caching and rate limiting |
-| Integration and delivery | Razorpay Test Mode, Docker Compose, JUnit 5, Mockito, Testcontainers and GitHub Actions CI |
+| Integration and delivery | Razorpay Test Mode, Docker Compose, JUnit Jupiter, Mockito, Testcontainers and GitHub Actions CI |
 
 One backend deployment gives a booking, its inventory claims and its payment decision a shared transaction boundary. MySQL holds the durable facts. Redis can restart without losing a reservation. See the transaction and failure examples in the [architecture](docs/ARCHITECTURE.md).
 
@@ -217,6 +217,4 @@ Stop Spring Boot and Vite with Ctrl+C in their respective terminals. From the wo
 
 ## Limitations and next steps
 
-This academic MVP uses one service bay per vendor, one business timezone, manual refund review and Razorpay Test Mode. External webhook delivery and remote CI are still pending. Future work includes supported framework upgrades, multi-bay scheduling, automated reconciliation controls and an independent accessibility review. See [security notes](docs/SECURITY.md) for the three remaining Spring advisory matches.
-
-Spring Boot 3.5.16 is the final open-source release of the requested 3.5.x line. Use that public patch for the academic MVP. Before an internet-facing production deployment, choose a supported release or arrange supported maintenance. [Spring release announcement](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/)
+This academic MVP uses one service bay per vendor, one business timezone, manual refund review and Razorpay Test Mode. The [published Phase 9 workflow](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) passed on the previous stack. The local [Phase 10A report](docs/PHASE10A_REPORT.md) covers the Boot 4 migration, dependency scans and platform checks. See the [private deployment plan](docs/CLOUD_DEPLOYMENT.md) before considering ARM64 hosting. Native ARM operation, external provider webhook acceptance, an independent accessibility review and public deployment approval remain outstanding.

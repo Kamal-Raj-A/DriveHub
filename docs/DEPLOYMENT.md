@@ -1,5 +1,7 @@
 # Deployment and recovery
 
+See the [cloud deployment plan](CLOUD_DEPLOYMENT.md) for isolated credentials, first administrator setup, private access and restore instructions. The deployment images now install OS security updates at build time. Use a fresh build and rescan before each release.
+
 ## Local release rehearsal
 
 Use Docker with Compose v2 and BuildKit on a Linux host or Docker Desktop. Keep the development project (`docker-compose.yml`) separate. The release project (`compose.deploy.yml`) uses different named volumes, networks and ports. The first build needs registry access. The database and cache have no host port. Only Nginx publishes a port, bound to loopback.

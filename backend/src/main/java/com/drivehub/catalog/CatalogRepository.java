@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -98,7 +98,7 @@ class CatalogRepository {
 
     String images(List<String> urls) {
         try { return json.writeValueAsString(urls); }
-        catch (JsonProcessingException ex) { throw new IllegalStateException("Unable to encode listing images",ex); }
+        catch (JacksonException ex) { throw new IllegalStateException("Unable to encode listing images",ex); }
     }
 
     private CarView car(ResultSet row) throws SQLException {
@@ -106,7 +106,7 @@ class CatalogRepository {
         List<String> urls=List.of();
         if (images!=null) {
             try { urls=json.readValue(images,new TypeReference<List<String>>() {}); }
-            catch (JsonProcessingException ex) { throw new SQLException("Invalid listing images",ex); }
+            catch (JacksonException ex) { throw new SQLException("Invalid listing images",ex); }
         }
         long rate=row.getLong("daily_rate_minor");
         return new CarView(row.getString("id"),row.getString("business_name"),row.getString("make"),

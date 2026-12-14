@@ -1,6 +1,7 @@
 package com.drivehub.payment;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.*;
 import java.security.*;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,7 +23,7 @@ class WebhookInbox {
         config.verifyWebhook(bytes,signature);
         if(id==null || !id.matches("[A-Za-z0-9_.:-]{1,120}")) throw PaymentGateway.invalid();
         JsonNode body;
-        try {body=json.readTree(bytes);} catch(java.io.IOException ex) {throw PaymentGateway.invalid();}
+        try {body=json.readTree(bytes);} catch(JacksonException ex) {throw PaymentGateway.invalid();}
         if(body==null || !body.path("event").asText("").matches("[a-z][a-z0-9_.]{0,79}")) throw PaymentGateway.invalid();
         String type=body.get("event").textValue();
         boolean supported=type.equals("payment.captured") || type.equals("payment.failed");

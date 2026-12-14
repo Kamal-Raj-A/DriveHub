@@ -9,3 +9,4 @@
 !src/
 !src/**
 !nginx.conf
+!site.conf

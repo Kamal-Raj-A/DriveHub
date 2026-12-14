@@ -1,13 +1,14 @@
 name: drivehub-deploy
 x-runtime: &runtime
   restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
 services:
   mysql:
     <<: *runtime
-    image: mysql:8.4
+    build: {context: ./infra, target: database}
     networks: [data]
     environment:
       MYSQL_DATABASE: drivehub
@@ -22,7 +23,7 @@ services:
       retries: 30
   redis:
     <<: *runtime
-    image: redis:7.4.7-alpine
+    build: {context: ./infra, target: cache}
     networks: [data]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
@@ -41,6 +42,10 @@ services:
       mysql: {condition: service_healthy}
       redis: {condition: service_healthy}
     environment:
+      SPRING_PROFILES_ACTIVE: production
+      DEV_ADMIN_ENABLED: "false"
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
       JDBC_URL: "jdbc:mysql://mysql:3306/drivehub?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=REQUIRED"
       MYSQL_USER: drivehub
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
