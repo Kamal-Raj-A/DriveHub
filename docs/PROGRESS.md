@@ -176,4 +176,12 @@ Record the date, command or scenario, observed result and any open issue when ch
 - [x] Verified V6 upgrade from the Phase 9 image, fresh AMD64 loopback stack and one-time operator grant. Both temporary stacks stopped, volumes retained.
 - [x] Built all four ARM64 images. Trivy found no high or critical OS matches across the eight final platform images.
 - [x] [Private deployment and recovery plan](CLOUD_DEPLOYMENT.md). No public ingress or cloud provisioning.
-- [ ] Obtain approval before publication or provisioning. Verify the complete stack on native ARM, rehearse restore, review edge security and test provider delivery separately.
+- [ ] Obtain approval before provisioning. Verify the complete stack on native ARM, rehearse restore, review edge security and test provider delivery separately.
+
+### Deployment preparation · 15 December 2026
+
+- [x] Published Phase 10A and fast-forwarded main to [bd253cc](https://github.com/Kamal-Raj-A/DriveHub/commit/bd253ccad5281408c09d133a6a9be8fe61d7a797). [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests with no skips, errors or failures. Frontend installation, lint, typecheck and build passed.
+- [x] Updated the [provider-independent VM guide](CLOUD_DEPLOYMENT.md). GitHub Actions runs CI only. No public application deployment has started.
+- [x] Owner reported GitHub Student Developer Pack approval on 14 December 2026.
+- [ ] Benefits activation is expected on 17 December 2026, pending confirmation. Check the dashboard before relying on any offer.
+- [ ] Provider selection is pending. No credit card or paid hosting plan is available. Oracle signup was blocked by card verification and Azure verification remains unresolved. Compare only offers with feasible verification, sufficient resources and no payment obligation. Request approval before provisioning.

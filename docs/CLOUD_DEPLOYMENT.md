@@ -1,14 +1,46 @@
-# Private cloud rehearsal plan
+# DriveHub on a Linux VM
 
-Phase 10A is local only. [Read the evidence and remaining blockers](PHASE10A_REPORT.md) before deciding whether to provision anything. These instructions describe a future, separately approved rehearsal. Keep the public edge disabled.
+This is a plan for a future approved host. No cloud provider has been selected. Use [compose.deploy.yml](../compose.deploy.yml) on a single private VM. The same configuration works with local persistent disks across providers. Keep the development Compose project separate. See [Phase 10A evidence](PHASE10A_REPORT.md).
 
-## Budget and prerequisites
+## Provider and capacity checks
 
-[Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) lists 1,500 OCPU-hours and 9,000 GB-hours monthly for VM.Standard.A1.Flex in the home region. A single 2 OCPU, 12 GB VM for 744 hours would use 1,488 and 8,928 respectively. The allowance is shared. Check current free usage, local capacity, console eligibility and the total estimated bill before creation. Wait if capacity is unavailable. Avoid paid fallback, account upgrades, paid images, gateways, load balancers and reserved addresses. Idle VMs may be reclaimed. Check address, network transfer, domain and backup charges separately. Zero cost cannot be guaranteed.
+When [Student Pack](https://education.github.com/pack) benefits activate, check the actual offer terms before redeeming. Verify region, Linux VM eligibility, identity checks, card requirements, credit expiry, storage, public IP, outbound traffic, backups, DNS, tax and overages. Reject any offer requiring an unavailable card, paid activation or uncapped charges. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire. If no offer qualifies, retain the local demo.
 
-Plan for an ARM64 Ubuntu LTS image on a 70–80 GB boot disk within the shared 200 GB block allowance. Allow about 15 GB for OS and logs, 20–30 GB for images and build cache, 10 GB for demo data and 15 GB of headroom. Estimate 1–2 GB for the host, 2–3 GB for the JVM, 1–2 GB for MySQL and up to 1 GB for Redis and Nginx together. Reserve spare RAM for builds and file cache. Use both CPUs for serial builds, monitor disk, container RSS and restart counts. These are planning estimates for light traffic. Use prebuilt scanned images if building competes with running services.
+| Light demo estimate | vCPU | RAM | Persistent SSD |
+| --- | ---: | ---: | ---: |
+| Trial floor with prebuilt images | 2 | 4 GB | 40 GB |
+| Recommended for on-host builds | 2–4 | 8–12 GB | 70–80 GB |
 
-Use an approved private access path, key-only SSH, a restricted operator account and current [Docker Engine with the Compose plugin](https://docs.docker.com/engine/install/ubuntu/). Treat Docker access as root. Permit SSH only from trusted operator addresses. Deny all other inbound traffic at both OCI network rules and the host. Check IPv6 separately. Use a clean checkout of the approved cloud commit. Never copy the development .env, database, accounts, volumes or API keys.
+These are planning estimates. Prefer the recommended size for the commands below. Reserve 1–2 GB for Ubuntu, 2–3 GB for Java, 1–2 GB for MySQL and about 1 GB for Nginx and Redis combined. Allow 20–30 GB for builds and cache. Monitor memory and avoid concurrent builds. No prebuilt registry images are currently published.
+
+Prefer Ubuntu Server 24.04 LTS AMD64 for the first trial. The complete stack ran on AMD64. ARM64 builds and component checks passed under emulation, including MySQL with native AIO disabled automatically. Repeat startup, migrations, role flows and contention tests on real ARM before exposure. No provider SDK, host JVM or Node installation is required.
+
+## Fresh Ubuntu host
+
+Use key-only SSH from trusted operator addresses. Deny other inbound traffic in provider and host rules for both IP families. Allow outbound package, registry and time synchronization access. Use a dedicated authorized operator with Docker access, which conveys root-equivalent privileges. On a clean host follow [Docker's Ubuntu repository instructions](https://docs.docker.com/engine/install/ubuntu/) and check for conflicting packages before installation.
+
+```bash
+set -euo pipefail
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl git openssl gnupg
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+. /etc/os-release
+printf 'Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: %s\nComponents: stable\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/docker.asc\n' \
+  "$VERSION_CODENAME" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+docker info >/dev/null
+docker compose version
+git clone https://github.com/Kamal-Raj-A/DriveHub.git "$HOME/DriveHub"
+cd "$HOME/DriveHub"
+git switch --detach bd253ccad5281408c09d133a6a9be8fe61d7a797
+docker volume ls --filter label=com.docker.compose.project=drivehub-staging
+```
+
+Stop if the project or volumes already exist. Use a persistent host disk and fresh credentials. Never copy the owner's development .env, accounts, database or Docker volumes. The initial MySQL startup creates drivehub and its application user. Flyway applies V1–V6. Verify zero users before registering the operator.
 
 ## Private startup
 
@@ -30,6 +62,8 @@ file="$HOME/.config/drivehub/staging.env"
 )
 ```
 
+The file supplies MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD, REDIS_PASSWORD and a Base64 JWT_SIGNING_SECRET. Keep it mode 0600 and back it up separately. WEB_PORT controls loopback only. Compose selects the production profile, disables development admin and Swagger, and supplies internal service addresses. Leave RAZORPAY_ENABLED=false and the three payment values unset for first boot. Never put secrets in VITE_ variables.
+
 For all subsequent commands start in the repo and define the function below. Never print expanded Compose configuration. A clean environment prevents exported development values overriding the private file.
 
 ```bash
@@ -41,7 +75,7 @@ dc() {
 uname -m
 docker compose version
 dc config --quiet
-dc build --pull --no-cache
+dc build --pull
 dc up -d --no-build --wait --wait-timeout 420
 dc ps
 curl -fsS http://127.0.0.1:8090/api/v1/health
@@ -50,7 +84,7 @@ curl -sSo /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/swagger-ui/index.h
 curl -sSo /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/api/v1/admin/dashboard
 ```
 
-Expect aarch64, four healthy services, UP, 404, 404 and 401. Require a fresh V6 database. Only Nginx should publish a port, bound to 127.0.0.1. MySQL and Redis share an internal network with the API. The API can make outbound calls. The release profile disables Swagger and development bootstrap. The JVM, web server and cache run unprivileged. MySQL initializes storage before switching to its service user. Containers use no-new-privileges, health checks, restart unless stopped and three rotating 10 MB logs each. Health alone does not restart an unhealthy process. Alert on sustained failures. Stop with `dc down` and retain both volumes. Changing an environment password does not rotate initialized database users.
+Expect x86_64 or aarch64, four healthy services, UP, 404, 404 and 401. Require a fresh V6 database. Only Nginx should publish a port, bound to 127.0.0.1. MySQL and Redis share an internal network with the API. The API can make outbound calls. The release profile disables Swagger and development bootstrap. The JVM, web server and cache run unprivileged. MySQL initializes storage before switching to its service user. Containers use no-new-privileges, health checks, restart unless stopped and three rotating 10 MB logs each. Health alone does not restart an unhealthy process. Alert on sustained failures. Stop with `dc down` and retain both volumes. Changing an environment password does not rotate initialized database users.
 
 ## First administrator
 
@@ -88,20 +122,96 @@ demo.example.org {
 }
 ```
 
+For an approved public site, point DNS A and only working AAAA records at the host. Substitute the real hostname, validate the Caddyfile, allow only the required 80/443 traffic, check HTTP redirection and verify the certificate and renewal. Keep 8090 private. Do not enable this example during preparation.
+
+For separately approved Test Mode delivery, keep the site block above and use the dedicated HTTPS hostname in the [restricted webhook procedure](DEPLOYMENT.md). Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET privately in the VM file, set RAZORPAY_ENABLED=true and recreate the API with dc up -d --no-build --wait backend. Follow the linked instructions for the POST-only route, payment.captured and payment.failed events, callback isolation, proof of one applied capture and teardown. Return to disabled mode afterwards.
+
 Keep webhooks disabled until separate [provider acceptance](DEPLOYMENT.md). Require edge limits per real client, a body size policy, request timeouts and log redaction. Do not trust client-supplied forwarding headers. Current anonymous application limits group proxied requests by peer. Keep the React app and /api/v1 on the same origin. Do not permit credentialed wildcard CORS. Never expose management, database or cache ports. Before opening any route, verify external denials, renewal, backup recovery and the native ARM smoke tests. Use only a fresh Test Mode merchant configuration if later approved.
+
+## Routine operations
+
+In each new Bash session run `cd "$HOME/DriveHub"`, set `set -euo pipefail` and define the same `file` and `dc` as above. Run individual commands as needed.
+
+| Operation | Command |
+| --- | --- |
+| Start or reconcile | `dc up -d --no-build --wait --wait-timeout 420` |
+| Stop while retaining data | `dc stop` |
+| Recent service logs | `dc logs --tail 100 backend web` |
+| Follow logs privately | `dc logs -f --tail 50` |
+| Health | `dc ps` and `curl -fsS http://127.0.0.1:8090/api/v1/health` |
+| Capacity | `docker stats --no-stream`, `df -h`, `free -h` |
+
+Check after each change and reboot. Alert on repeated restarts, failed health, low memory, >80% disk use, overdue backups and expiring certificates. Keep logs private. Never use volume removal for a routine update.
+
+## Approved updates and application rollback
+
+Use a dedicated detached checkout. Pause traffic and jobs and complete the encrypted backup below first. Verify a clean checkout, CI success and database compatibility. Retain the current images because package updates can make rebuilding an old commit differ. Record the previous SHA, private environment file version and image IDs outside the checkout.
+
+```bash
+test -z "$(git status --porcelain)"
+previous=$(git rev-parse HEAD)
+echo "$previous"
+git fetch origin main
+read -rp 'Approved full commit SHA: ' next
+[[ "$next" =~ ^[0-9a-f]{40}$ ]]
+git merge-base --is-ancestor "$previous" "$next"
+git merge-base --is-ancestor "$next" origin/main
+for service in backend web mysql redis; do
+  docker image tag "drivehub-staging-$service:latest" "drivehub-rollback-$service:$previous"
+done
+git switch --detach "$next"
+dc config --quiet
+dc build --pull
+dc up -d --no-build --wait --wait-timeout 420
+dc ps
+curl -fsS http://127.0.0.1:8090/api/v1/health
+```
+
+Check migrations, anonymous denials, operator login and catalog access before reopening. If a release fails, keep traffic closed. Only use the following rollback if both the schema and storage formats remain compatible. Restore the matching private configuration if it changed. In a new session set `previous` to the recorded SHA first.
+
+```bash
+git switch --detach "${previous:?set previous SHA}"
+for service in backend web mysql redis; do
+  docker image tag "drivehub-rollback-$service:$previous" "drivehub-staging-$service:latest"
+done
+dc up -d --no-build --force-recreate --wait --wait-timeout 420
+dc ps
+curl -fsS http://127.0.0.1:8090/api/v1/health
+```
+
+For incompatible migrations, preserve the failed installation and restore into an independent environment or roll forward. Never point an older database engine at an incompatible data directory.
+
+## GitHub release control
+
+The [workflow](../.github/workflows/ci.yml) runs tests and frontend checks on pushes and pull requests. It does not deploy. Use the approved full SHA from a successful main run for the manual procedure. If separately authorized later, use a manual workflow with a protected [GitHub environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), main-only deployments, an independent reviewer where available and one deployment at a time. Verify the exact SHA and checks again, use short-lived access to an authorized private runner or operator, back up, deploy, probe and record the result. Keep runtime secrets on the VM. Never run untrusted PR jobs on a deployment runner.
 
 ## Backup and recovery
 
-Use a dedicated restricted backup account, a protected MySQL client option file and an encrypted destination outside the VM. For a small installation pause writes, capture an InnoDB consistent logical backup and store its checksum with the commit, image digests and migration version. Keep encryption keys separate. Example on an authorized backup host with a private MySQL connection, Bash pipefail and a verified recipient.
+Use a verified GPG recipient with the private key off-host. Run from the deployment checkout with the dc function. Keep payments disabled and stop writes before backup. This uses the configured application user inside MySQL for the current schema, which has no stored routines or scheduled database events. Review privileges and dump options if that changes.
 
 ```bash
 set -euo pipefail
 umask 077
-out="drivehub-$(date -u +%Y%m%dT%H%M%SZ).sql.gpg"
-mysqldump --defaults-extra-file="$HOME/.config/drivehub/backup.cnf" \
-  --single-transaction --no-tablespaces --set-gtid-purged=OFF --triggers --routines --events drivehub |
+mkdir -p "$HOME/drivehub-backups"
+out="$HOME/drivehub-backups/drivehub-$(date -u +%Y%m%dT%H%M%SZ).sql.gpg"
+: "${BACKUP_RECIPIENT:?set verified GPG recipient fingerprint}"
+dc stop web backend
+dc exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump -u drivehub --single-transaction --no-tablespaces --set-gtid-purged=OFF --triggers drivehub' |
   gpg --encrypt --recipient "$BACKUP_RECIPIENT" --output "$out"
-sha256sum "$out" > "$out.sha256"
+(cd "$HOME/drivehub-backups" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
 ```
 
-Keep multiple dated encrypted copies off-host under a retention and cost limit. Before cutover test `sha256sum -c "$out.sha256"` and pipe `gpg --decrypt "$out"` to a MySQL client configured for a **separate empty** restore database. Disable payments and jobs during import. Verify V1–V6 checksums, inventory ownership, claims, bookings, captures and open cases, then run health and role checks. Reconcile outstanding provider activity before restoring writes. Rebuild Redis cache from MySQL. Use prior images only with compatible schemas. A single VM has no failover.
+Copy both files to approved encrypted off-host storage. Record commit and image IDs. Keep dated copies within retention and cost limits. For backup only, restart with `dc up -d --no-build --wait --wait-timeout 420`. For an update leave writes paused.
+
+On a **separate isolated recovery host**, repeat the private setup through the build step with fresh credentials, keeping the API offline. Use only an empty recovery volume. Set `out` to the copied encrypted file and supply decryption through an authorized operator. Do not place long-lived private keys on the application host.
+
+```bash
+set -euo pipefail
+dc up -d --no-build --wait --wait-timeout 420 mysql
+(cd "$(dirname "$out")" && sha256sum -c "$(basename "$out").sha256")
+test "$(dc exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u drivehub -Nse "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()" drivehub')" = 0
+gpg --decrypt "$out" | dc exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u drivehub drivehub'
+dc exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u drivehub drivehub -e "SELECT version,success FROM flyway_schema_history ORDER BY installed_rank; SELECT COUNT(*) FROM bookings;"'
+```
+
+Verify V1–V6, user and payment counts, inventory ownership, claims and open cases before starting the matching API. Rebuild Redis from empty storage. Reconcile any later provider activity before cutover. A single VM has no automatic failover. Rehearse recovery before public use.
