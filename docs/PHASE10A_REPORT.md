@@ -1,6 +1,6 @@
 # Phase 10A · Security remediation and deployment evidence
 
-13–14 December 2026 · Local branch `phase10/cloud-readiness` from [published Phase 9](https://github.com/Kamal-Raj-A/DriveHub/commit/bb1ee370a8c720ca1db18768097810b2c8517372). The [earlier green CI run](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) only covers that baseline. This phase uses local checks. No cloud account, infrastructure, DNS, TLS endpoint, live payment or webhook ingress was created.
+13–14 December 2026 · Development branch `phase10/cloud-readiness` from [published Phase 9](https://github.com/Kamal-Raj-A/DriveHub/commit/bb1ee370a8c720ca1db18768097810b2c8517372). The [earlier green CI run](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) only covers that baseline. The deployment checks ran locally. No cloud account, infrastructure, DNS, TLS endpoint, live payment or webhook ingress was created.
 
 ## Framework decision
 
@@ -78,4 +78,4 @@ done
 
 ## Decision
 
-Permit planning for a separately approved **private** ARM trial. Verify Always Free eligibility, capacity and all chargeable resources first. Use the [deployment plan](CLOUD_DEPLOYMENT.md) for resource estimates, fresh credentials, restricted access, role initialization and recovery. Before public exposure require native startup and regression tests, updated image and dependency scans, working backup restore, trusted edge rate limiting, TLS renewal, monitoring and operator approval. External Test Mode webhook delivery and independent accessibility review remain outstanding. This checkpoint has no remote CI result.
+Plan a separately approved private trial on a suitable AMD64 or ARM64 host. Verify offer eligibility, capacity and all chargeable resources first. Use the [deployment plan](CLOUD_DEPLOYMENT.md) for resource estimates, fresh credentials, restricted access, role initialization and recovery. Before public exposure require native startup and regression tests, updated image and dependency scans, working backup restore, trusted edge rate limiting, TLS renewal, monitoring and operator approval. External Test Mode webhook delivery and independent accessibility review remain outstanding. [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) subsequently passed 48 tests and all frontend checks on commit bd253cc.

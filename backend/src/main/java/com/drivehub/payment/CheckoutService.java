@@ -18,7 +18,7 @@ class CheckoutService {
     }
     private OrderTransactions.Intent eligible(long user,long booking) {
         var intent=orders.prepare(user,booking);
-        if(intent==null) throw new IdentityFailure(HttpStatus.CONFLICT,"HOLD_INELIGIBLE","This rental is no longer payable.");
+        if(intent==null) throw new IdentityFailure(HttpStatus.CONFLICT,"HOLD_INELIGIBLE","This booking is no longer payable.");
         return intent;
     }
     Result order(long user,long booking) {

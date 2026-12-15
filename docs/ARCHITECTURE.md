@@ -15,26 +15,28 @@ flowchart LR
 
 ## Feature boundaries
 
-Backend features live under `backend/src/main/java/.../drivehub/`. Each feature owns its writes and exposes application services. Small web, domain and persistence packages can live inside a feature. A workflow service coordinates cross-feature commands in the same transaction without exposing a repository to another feature.
+Backend features live under `backend/src/main/java/com/drivehub/`. Each feature owns its writes and exposes application services. Small web, domain and persistence packages can live inside a feature. A workflow service coordinates cross-feature commands in the same transaction without exposing a repository to another feature.
 
 | Feature | Responsibility |
 | --- | --- |
-| `identity` | Registration, password hashing, JWT validation, current account status and roles, controlled admin bootstrap |
-| `vendor` and `catalog` | Vendor applications and decisions, car ownership, approval, pricing and public search |
+| `identity` | Registration, password hashing, JWT validation, roles, vendor applications and decisions, controlled admin bootstrap |
+| `catalog` | Car ownership, approval, pricing and public search |
 | `servicing` | Vendor service calendar, offered slots, prices and overlap checks for a single bay |
 | `booking` | Hold invariants, car-day inventory including vendor blocks, slot claims, lifecycle and booking history |
 | `payment` | Gateway adapter, checkout order intents, signature verification, event inbox, payment facts and reconciliation |
 | `review` and `notification` | One review per completed booking, moderation and durable in-app booking updates |
-| `admin` and `reporting` | Admin commands through feature services, audit records, scoped paginated read models and aggregate queries |
+| `reporting` | Vendor and admin dashboards scoped by role and booking creation date |
+
+Vendor and admin commands live in the feature that owns the data. The vendor and admin packages reserve namespaces. Identity uses JPA and MapStruct. Inventory and payment operations use parameterized JDBC for explicit lock order and projections.
 
 The React client uses Router for customer, vendor and admin screens, TanStack Query for server data and Recharts for aggregate DTOs. Feature forms share accessible shadcn/ui components and Tailwind styles. Re-fetch availability on conflict and booking status after checkout. An interrupted checkout can resume from booking history.
 
 ## Authentication, configuration and reads
 
-- Registration grants CUSTOMER. Vendor approval adds VENDOR. Provision the first ADMIN through a one-time, operator-controlled bootstrap using runtime secrets. Audit privileged changes. Spring Security checks an allow-listed JWT algorithm, signature, issuer, audience and expiry. Use adaptive password hashing such as BCrypt.
+- Registration grants CUSTOMER. Vendor approval adds VENDOR. Use the development bootstrap only in the dev profile. For a fresh private deployment follow the [first administrator procedure](CLOUD_DEPLOYMENT.md#first-administrator). Spring Security checks an allow-listed JWT algorithm, signature, issuer, audience and expiry. Passwords use BCrypt with cost 12.
 - For the MVP, issue a 15-minute bearer access token kept in browser memory. A reload or expiry requires login again. Logout discards the token. Protected requests resolve the current account status and roles in MySQL, so a disable or role change takes effect on the next request. Vendor services additionally scope queries to the owner's vendor ID.
-- Use HTTPS for shared environments, an explicit frontend origin allow-list and DTO validation at the HTTP boundary. Only the webhook route accepts Razorpay's signature as its credential. Configure database and Redis connections, JWT signing material, Razorpay test key/secret, a distinct webhook secret and allowed origins through the environment. Validate Test Mode configuration at startup. Inject `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` separately. Keep gateway operations unavailable when credentials are missing, disabled or outside Test Mode. The rest of the application can still start. Checkout receives only the test key ID and order fields.
-- Use Spring Data JPA projections and explicit fetch plans. Disable Open Session in View. Page root IDs before fetching a to-many collection, or return an aggregate projection. Measure SQL queries with both one and twenty rows. Cache only public filter options such as cities and makes for a short TTL (initially 60 seconds). Invalidate after catalog changes commit. Visibility, quotes, availability and payments read MySQL.
+- Use HTTPS for shared environments, same-origin API routing and DTO validation at the HTTP boundary. Only the webhook route accepts Razorpay's signature as its credential. Configure database and Redis connections, JWT signing material, Razorpay test key/secret, and a distinct webhook secret through the environment. Validate Test Mode configuration at startup. Inject `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` separately. Keep gateway operations unavailable when credentials are missing, disabled or outside Test Mode. The rest of the application can still start. Checkout receives only the test key ID and order fields.
+- Identity uses explicit fetch plans and the catalog uses JDBC projections. Open Session in View is disabled. Cache only public filter options such as cities and makes for a short TTL (initially 60 seconds). Invalidate after catalog changes commit. Visibility, quotes, availability and payments read MySQL.
 - Redis rate-limits login, signup and hold attempts by suitable IP/account keys with expirations. If Redis is unavailable, use a bounded in-process limiter for the single-instance demo and read filter options from MySQL. A MySQL outage returns a retryable service error.
 
 ## One inventory transaction
@@ -69,7 +71,7 @@ An expiry/completion job scans indexed candidates about once a minute. Read cand
 
 Redis distributed locking is deferred. All writers already serialize on one indexed car row, and the database constraint protects every day even during a Redis outage. A second lock would add acquisition latency and lease failure modes. The booking test report records the measured behavior with Redis unreachable.
 
-The payment ledger calls `RentalLifecycle.lockForCapture` inside its payment transaction after verifying an event. It acquires the car and booking locks, settles overdue states, then returns the deadline, stored amount, currency, state and claim integrity. The caller must recheck the deadline when applying the capture and commit the payment effect and booking transition together.
+The payment ledger calls `RentalLifecycle.lockForCapture` inside its payment transaction after verifying an event. It locks the car or vendor and slot, then the booking, settles overdue states, then returns the deadline, stored amount, currency, state and claim integrity. The caller must recheck the deadline when applying the capture and commit the payment effect and booking transition together.
 
 ### Phase 7 implementation
 
@@ -117,11 +119,11 @@ The dashboard reads booking cohorts in one read-only transaction. The unique app
 
 The reviews controller locks the owned booking on creation. The UNIQUE booking key arbitrates retries. Edits re-enter moderation. The admin update and audit row share a transaction. Notification writes share the transaction of the event. One CONFIRMED notice covers payment capture and reservation confirmation. A 30-second poll refreshes the authenticated inbox.
 
-The MVC interceptor uses the matched route and authenticated identity after Spring Security. Redis Lua expires a counter on first use. A capped in-memory window handles temporary Redis failure. The signed payment webhook is outside the limited routes.
+The MVC interceptor uses the matched route and the authenticated ID or direct peer address. Login and registration always use the direct peer. Login also checks a normalized account digest before password verification. Redis Lua expires a counter on first use. A capped in-memory window handles temporary Redis failure. The signed payment webhook is outside the limited routes.
 
 ## Runtime and evidence
 
-The deployment Compose configuration runs the frontend, API, MySQL 8.4 and Redis with health checks and a persistent database volume. Flyway owns DDL. Hibernate validates the schema on startup. Keep database/cache ports private in a shared deployment. Expose a minimal readiness check, redacted request IDs and counts of expired holds and open payment cases. Track the age of the oldest unprocessed event because worker delay can consume the balance of a valid hold. JUnit/Mockito cover individual decisions. Testcontainers verifies MySQL constraints and transactions, including restart and rollback scenarios.
+The deployment Compose configuration runs the frontend, API, MySQL 8.4 and Redis with health checks and a persistent database volume. Flyway owns DDL. Hibernate validates the schema on startup. Keep database/cache ports private in a shared deployment. The API exposes a minimal health check and dashboard counts. Before public deployment, monitor the age of the oldest unprocessed event because worker delay can consume the balance of a valid hold. JUnit/Mockito cover individual decisions. Testcontainers verifies MySQL constraints and transactions, including restart and rollback scenarios.
 
 ## Release topology
 

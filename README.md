@@ -1,14 +1,20 @@
 # DriveHub – Car Rental & Service Booking Platform
 
-DriveHub lets customers rent cars by the day and book vehicle-service appointments with independent vendors. The project review centres on two questions. Can two customers reserve the same inventory? Can a delayed or repeated payment message confirm the wrong booking?
+DriveHub connects customers with independent rental fleets and service workshops. Its Java and React application uses MySQL transactions to prevent double-booking and verifies Razorpay captures on the server before confirming a reservation.
+
+**Published baseline** · [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests, frontend lint, type checking and the production build. The [subsequent local review](docs/PROGRESS.md#local-release-review--15-december-2026) passed 52 backend tests and frontend checks. The application runs locally with Razorpay Test Mode. Public deployment and provider-delivered webhook verification remain pending.
 
 ![DriveHub home with car search and live service listings](docs/screenshots/landing.png)
 
-[Run locally](#local-development) · [Demo guide](docs/DEMO_GUIDE.md) · [Deployment](docs/DEPLOYMENT.md) · [Final test report](docs/FINAL_TEST_REPORT.md) · [Security](docs/SECURITY.md)
+[Run locally](#local-development) · [Demo guide](docs/DEMO_GUIDE.md) · [Deployment](docs/DEPLOYMENT.md) · [Release tests](docs/FINAL_TEST_REPORT.md) · [Security migration](docs/PHASE10A_REPORT.md) · [Security](docs/SECURITY.md)
+
+## The problem
+
+Two customers can see the same available car, and a payment can arrive after a hold expires. DriveHub serializes decisions about each resource, records the agreed price and separates a successful payment from the right to occupy inventory.
 
 ## Marketplace and dashboards
 
-Open My account for customer activity, vendor metrics or platform monitoring. The bell shows booking and business updates. Completed bookings accept one review. Admins publish or hide reviews with a reason. An inactive car stays private until its owner requests reactivation in My Fleet and an admin approves it again. Existing listings are unchanged.
+Open My account for customer activity, vendor metrics or platform monitoring. The bell shows booking and business updates. Completed bookings accept one review. Admins publish or hide reviews with a reason. An inactive car stays private until its owner requests reactivation in My Fleet and an admin approves it again.
 
 [Phase 8 verification and operating notes](docs/PHASE8_TEST_REPORT.md) cover Test Mode analytics, Redis limits, upgrade checks and dependency findings. The landing page uses an original DriveHub vector illustration in `frontend/public/coast.svg`. Featured listings and workshop services come from the API.
 
@@ -19,7 +25,7 @@ Open My account for customer activity, vendor metrics or platform monitoring. Th
 1. An administrator approves a vendor and its car listing. The vendor publishes prices, blocks maintenance dates and offers service appointments.
 2. A customer selects dates or a service slot. The API snapshots the price and holds the inventory for 15 minutes. A rental from 10 to 12 March consumes the 10th and 11th. Another customer can pick up the car on the 12th.
 3. The backend creates a Razorpay Test Mode order. Checkout returns the customer to a booking status screen. A verified capture can confirm an eligible hold. An expired hold makes its inventory available to the next customer.
-4. Customers can cancel eligible bookings or review completed ones. Vendors see their bookings and earnings. Administrators can trace each payment decision and resolve exceptions.
+4. Customers can cancel eligible bookings or review completed ones. Vendors see their bookings, applied captures and confirmed refunds. Administrators can trace each payment decision and resolve exceptions.
 
 ## Technology stack
 
@@ -52,8 +58,8 @@ Checkout runs outside inventory transactions. A raw-body signed webhook or an au
 
 | Single-process experiment | Observed outcome |
 | --- | --- |
-| 100 customers racing for one rental | 1 creation, 99 conflicts |
-| 50 customers racing for one appointment | 1 creation, 49 conflicts |
+| 100 requests racing for one rental | 1 creation, 99 conflicts |
+| 50 requests racing for one appointment | 1 creation, 49 conflicts |
 | 50 simultaneous signed deliveries | 50 acknowledgements and 1 applied payment |
 | 2 concurrent review submissions | 1 creation and 1 conflict |
 | 8 HTTP requests against the packaged API via Vite | 1 creation and 7 conflicts |
@@ -72,12 +78,11 @@ The owner verified a ₹7,499.64 Test Mode rental capture. The isolated release 
 
 | Document | What to look for |
 | --- | --- |
-| [Engineering instructions](AGENTS.md) | Rules that apply to future changes |
 | [Requirements](docs/SRS.md) | Role permissions, MVP policies and measurable acceptance criteria |
 | [Architecture](docs/ARCHITECTURE.md) | Module ownership, lock order, webhook flow and recovery |
 | [Database design](docs/DATABASE_DESIGN.md) | Relationships, keys, constraints and query indexes |
 | [API contract](docs/API_CONTRACT.md) | Routes, DTOs, error codes and client retry behaviour |
-| [Seven-day plan](docs/IMPLEMENTATION_PLAN.md) | Daily demonstrations, dependencies, risks and scope trade-offs |
+| [Project Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md) | Ten engineering milestones, their dependencies and verification evidence |
 | [Progress](docs/PROGRESS.md) | Verified tool versions, blockers and phase-by-phase checklist |
 
 ## Try the catalog locally
@@ -141,7 +146,7 @@ Sign in with that email and password. After initialization, stop the API and cle
 
 ### Signing key and sessions
 
-On first setup, assign `JWT_SIGNING_SECRET` a cryptographically random Base64 value with at least 32 decoded bytes in the ignored root `.env`. Run this after copying the template, from the project root, to fill its empty key without displaying it:
+On first setup, assign `JWT_SIGNING_SECRET` a cryptographically random Base64 value with at least 32 decoded bytes in the ignored root `.env`. With PowerShell 7, run this from the project root after copying the template to fill the empty key without displaying it.
 
 ```powershell
 $path = (Resolve-Path .env).Path
@@ -172,14 +177,25 @@ For the full stack follow [deployment and recovery](docs/DEPLOYMENT.md). With a 
 
 ## Local development
 
-Use JDK 21, Node 22.12 or later in the 22.x line, and Docker Desktop with Compose. Set the shell session's Java path if an older or newer installation takes precedence. For the verified Windows installation:
+Use JDK 21, Node 22.12 or later in the 22.x line, npm, Docker Engine and the Docker Compose plugin. Set `JAVA_HOME` to your JDK 21 directory. Verify with `java -version`, `node --version`, `docker info` and `docker compose version`. Maven runs through the repository wrapper.
 
-```powershell
-$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-java -version
-docker compose version
+### Linux and macOS
+
+From the repository root, create the local settings file only if absent.
+
+```sh
+test -e .env || cp .env.example .env
 ```
+
+Set separate MySQL user, MySQL root and Redis passwords. Generate a private Base64 signing key using a password manager with at least 32 random bytes. Set `JWT_SIGNING_SECRET` and leave payments disabled for initial startup. Run each line from the root in a separate terminal.
+
+```sh
+docker compose up -d --wait
+(cd backend && sh mvnw spring-boot:run -Dspring-boot.run.profiles=dev)
+(cd frontend && npm ci && npm run dev)
+```
+
+### Windows with PowerShell 7
 
 From the workspace root, copy `.env.example` to `.env` on first setup. Fill the three empty database and Redis password fields with separate private values and generate the signing key as described above. Set `MYSQL_PORT=3307` if 3306 cannot be bound. The API and Compose both read the same file.
 
@@ -215,6 +231,8 @@ Run `.\mvnw.cmd -B -ntp verify` from `backend/` with Docker running. From `front
 Stop Spring Boot and Vite with Ctrl+C in their respective terminals. From the workspace root run `docker compose down`. Named volumes retain local data. MySQL reads its initial account settings when it initializes a new data directory.
 
 
-## Limitations and next steps
+## Known limitations and future enhancements
 
-This academic MVP uses one service bay per vendor, one business timezone, manual refund review and Razorpay Test Mode. The [published Phase 9 workflow](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) passed on the previous stack. The local [Phase 10A report](docs/PHASE10A_REPORT.md) covers the Boot 4 migration, dependency scans and platform checks. See the [private deployment plan](docs/CLOUD_DEPLOYMENT.md) before considering ARM64 hosting. Native ARM operation, external provider webhook acceptance, an independent accessibility review and public deployment approval remain outstanding.
+The administrator UI covers approvals, payments and reviews. Account enablement and disablement require operator intervention. Separate vendor payouts and account-management APIs remain future work.
+
+This academic MVP uses one service bay per vendor, one business timezone, manual refund review and Razorpay Test Mode. The [published Phase 9 workflow](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) passed on the previous stack. The [Phase 10A report](docs/PHASE10A_REPORT.md) covers the Boot 4 migration, dependency scans and platform checks. See the [private deployment plan](docs/CLOUD_DEPLOYMENT.md) before choosing a host. Native ARM operation, external provider webhook acceptance, an independent accessibility review and public deployment approval remain outstanding.

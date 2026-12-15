@@ -20,7 +20,7 @@ async function loadCheckout() {
     script.src='https://checkout.razorpay.com/v1/checkout.js'
     const timer=window.setTimeout(failed,15000)
     function failed() {window.clearTimeout(timer);script.remove();loading=undefined;reject(new Error('Checkout could not load. Retry when connected.'))}
-    script.onload=()=>{window.clearTimeout(timer);resolve()}
+    script.onload=()=>{if(!window.Razorpay){failed();return}window.clearTimeout(timer);resolve()}
     script.onerror=failed
     document.head.appendChild(script)
   })
@@ -51,7 +51,7 @@ export function PayNow({booking}:{booking:string}) {
       razorpay_payment_id:result.razorpay_payment_id,razorpay_order_id:result.razorpay_order_id,razorpay_signature:result.razorpay_signature
     },token)
     setMessage(verified.disposition==='PROCESSED'?'Payment verified.':verified.disposition==='REVIEW'?'Payment is under review.':'Awaiting provider capture.')
-  },onSettled:()=>Promise.all(['bookings','payments','cases'].map(k=>cache.invalidateQueries({queryKey:[k]})))})
+  },onError:()=>setMessage(''),onSettled:()=>Promise.all(['bookings','payments','cases'].map(k=>cache.invalidateQueries({queryKey:[k]})))})
   return <div className="mt-3 grid gap-2"><Button className="w-full bg-blue-700 py-3 sm:w-56" disabled={pay.isPending} onClick={()=>pay.mutate()}>Pay Now</Button>
     <p role="status">{message}</p>{pay.error && <ErrorText error={pay.error}/>}</div>
 }

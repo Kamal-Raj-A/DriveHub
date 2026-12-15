@@ -14,7 +14,7 @@ interface PaymentGateway {
                     !n.path("order_id").asText("").matches("order_[A-Za-z0-9]{1,74}") ||
                     !amount.isIntegralNumber() || !amount.canConvertToLong() || amount.longValue()<0 ||
                     !n.path("currency").asText("").matches("[A-Z]{3}") ||
-                    !n.path("status").asText("").matches("[a-z_]{1,32}") ||
+                    !n.path("status").isString() || !n.path("status").asText("").matches("[a-z_]{1,32}") ||
                     !n.path("captured").isBoolean()) throw invalid();
             return new Evidence(n.get("id").asText(),n.get("order_id").asText(),amount.longValue(),
                     n.get("currency").asText(),n.get("status").asText(),n.get("captured").booleanValue());

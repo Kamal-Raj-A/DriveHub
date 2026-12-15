@@ -67,8 +67,8 @@ Use `./mvnw` on Linux/macOS. The stress case prints `WEBHOOK_STRESS` and fails o
 
 ## Environment and scope
 
-The existing developer database upgraded from V2 to V4 with successful history entries for V1–V4. Fresh Testcontainers databases also applied V4. Git confirmed the original V1–V3 migrations match checkpoint `68949ba`. The root `.env` is ignored and untracked. Source and built frontend scans found zero matches for the configured credentials. The local contention result measures database integrity within one application process. External webhook delivery requires a separately approved HTTPS endpoint.
+The existing developer database upgraded from V2 to V4 with successful history entries for V1–V4. Fresh Testcontainers databases also applied V4. Git confirmed the original V1–V3 migrations match checkpoint `8764d5c`. The root `.env` is ignored and untracked. Source and built frontend scans found zero matches for the configured credentials. The local contention result measures database integrity within one application process. External webhook delivery requires a separately approved HTTPS endpoint.
 
 ## Release follow-up
 
-This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the latest regression, V6 migration, hosted Test Mode service payment and pending external checks.
+This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.

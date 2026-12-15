@@ -248,6 +248,19 @@ class PaymentIntegrationTest {
             assertThat(r.status).isEqualTo(201);
             return r.body.path("id").asLong();
         }
+        @Test void publishedServiceCountExcludesRevokedVendors() throws Exception {
+            Actor admin = actor("ADMIN");
+            String path = "/api/v1/admin/dashboard";
+            long id = service(vendor);
+            long published = call(admin,get(path),null).body.path("counts").path("Published services").asLong();
+            assertThat(published).isPositive();
+            db.update("DELETE FROM user_roles WHERE user_id=? AND role='VENDOR'", vendor.id);
+            assertThat(call(null,get("/api/v1/services/"+id),null).status).isEqualTo(404);
+            var report = call(admin,get(path),null);
+            assertThat(report.status).isEqualTo(200);
+            assertThat(report.body.path("counts").path("Published services").asLong()).isEqualTo(published - 1);
+        }
+
         @Test void eligibilityOwnershipAndSchedule() throws Exception {
             assertThat(call(garage("PENDING"),post(SERVICES),input(true)).status).isEqualTo(403);
             long id=service(vendor);
@@ -361,6 +374,20 @@ class PaymentIntegrationTest {
         recovery.recover(booking);
         assertThat(state()).isEqualTo("CONFIRMED");
         verify(gateway,times(1)).create(eq(receipt),eq(25000L));
+    }
+
+    @Test void signedNonStringFieldsCannotEnterInbox() throws Exception {
+        ready();
+        String event = "wrongType" + booking;
+        byte[] invalidEvent = json.writeValueAsBytes(Map.of("event", true));
+        assertThat(webhook(event, invalidEvent, sign(WEBHOOK, invalidEvent))).isEqualTo(400);
+        var entity = Map.of("id", payment, "order_id", provider, "amount", 25000,
+                "currency", "INR", "captured", true, "status", true);
+        byte[] invalidStatus = json.writeValueAsBytes(Map.of("event", "payment.captured",
+                "payload", Map.of("payment", Map.of("entity", entity))));
+        assertThat(webhook(event, invalidStatus, sign(WEBHOOK, invalidStatus))).isEqualTo(400);
+        assertThat(num("SELECT COUNT(*) FROM webhook_inbox WHERE event_id=?", event)).isZero();
+        assertThat(state()).isEqualTo("PENDING");
     }
 
     @Test void signedMalformedJsonCannotEnterInbox() throws Exception {

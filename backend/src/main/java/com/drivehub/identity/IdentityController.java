@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.security.*;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import jakarta.validation.Valid;
 import java.util.List;
+import com.drivehub.platform.RequestLimits;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -16,7 +18,10 @@ class IdentityController {
     private final IdentityService service;
     private final IdentityMapper mapper;
 
-    IdentityController(IdentityService service, IdentityMapper mapper) { this.service = service; this.mapper = mapper; }
+    private final RequestLimits limits;
+
+    IdentityController(IdentityService service, IdentityMapper mapper, RequestLimits limits) {
+        this.limits = limits; this.service = service; this.mapper = mapper; }
 
     @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED)
     Profile register(@RequestBody @Valid Registration input) { return service.register(input, null); }
@@ -28,7 +33,10 @@ class IdentityController {
     }
 
     @PostMapping("/auth/login")
-    Session login(@RequestBody @Valid Login input) { return service.login(input); }
+    Session login(@RequestBody @Valid Login input, HttpServletResponse response) {
+        limits.checkLogin(input.email(), response);
+        return service.login(input);
+    }
 
     @GetMapping("/me") @SecurityRequirement(name="bearerJwt")
     Profile me(@AuthenticationPrincipal CurrentUser current) { return mapper.profile(current); }

@@ -15,10 +15,10 @@ export function Loading() {
   </div>
 }
 export function Image({car}: {car: Car}) {
-  const [broken,setBroken]=useState(false)
+  const [failedUrl,setFailedUrl]=useState<string>()
   return <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-slate-950 to-blue-900">
     <CarFront aria-hidden="true" className="absolute inset-0 m-auto h-20 w-20 text-blue-200" />
-    {car.imageUrls[0] && !broken && <img onError={()=>setBroken(true)} referrerPolicy="no-referrer" loading="lazy"
+    {car.imageUrls[0] && car.imageUrls[0]!==failedUrl && <img onError={()=>setFailedUrl(car.imageUrls[0])} referrerPolicy="no-referrer" loading="lazy"
       className="relative h-full w-full object-cover" src={car.imageUrls[0]} alt={car.make+' '+car.model} />}
   </div>
 }
@@ -101,8 +101,8 @@ export function CarDetails() {
       <Button type="submit" className="w-fit bg-blue-700">Check dates</Button>
       {preview.isFetching && <p role="status">Checking dates…</p>}
       {preview.error && <ErrorText error={preview.error}/>}
-      {preview.data && <p role="status">{preview.data.available ? 'Available · Estimated total '+money((preview.data.quoteMinor??0)/100) : 'Unavailable for these dates.'}</p>}
-      {preview.data && dates && <Reserve key={id+dates} id={car.id} dates={dates} preview={preview.data}/>}
+      {preview.data && !preview.isFetching && !preview.error && <p role="status">{preview.data.available ? 'Available · Estimated total '+money((preview.data.quoteMinor??0)/100) : 'Unavailable for these dates.'}</p>}
+      {preview.data && dates && !preview.isFetching && !preview.error && <Reserve key={id+dates} id={car.id} dates={dates} preview={preview.data}/>}
     </form>
     <Reviews scope={'cars/'+id}/>
   </article>

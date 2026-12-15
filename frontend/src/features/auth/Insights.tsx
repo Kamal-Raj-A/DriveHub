@@ -17,7 +17,7 @@ function Activity({area,kind}:{area:string;kind?:string}){
   const list=useQuery({queryKey:['bookings',user?.id,area,'recent',kind],queryFn:()=>request<Page<Entry>>(path+'?size=5&'+query,'GET',undefined,token)})
   return <section className={panel+' grid gap-3'}><div className="flex flex-wrap justify-between gap-2">
     <h2 className="text-xl font-bold">{kind?kind==='RENTAL'?'Upcoming rentals':'Upcoming appointments':'Recent bookings'}</h2>
-    <Link className="text-blue-700" to={path+'?'+(kind?'kind='+kind+'&status=CONFIRMED':'')}>View all →</Link></div>
+    <Link className="text-blue-700" to={query ? path+'?'+query : path}>View all →</Link></div>
     {list.error&&<ErrorText error={list.error}/>}{list.isPending&&<p>Loading activity…</p>}
     {list.data?.items.length===0&&<p className="text-slate-600">No bookings to show.</p>}
     {list.data?.items.map(b=><Link to={path+'/'+b.id} key={b.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 hover:text-blue-700">
@@ -57,7 +57,7 @@ export function Insights({area}:{area:'admin'|'vendor'}){
         </article>)}
       </div>
       <div className="flex flex-wrap gap-2">{Object.entries(data.statuses).map(([s,v])=><span key={s} className="status" data-state={s}>{s} · {v}</span>)}</div>
-      <div className={panel+' min-w-0'}><h2 className="mb-4 font-bold">Gross captures by booking day · Test INR</h2>
+      <div className={panel+' min-w-0'}><h2 className="mb-4 font-bold">Gross captures by booking day · Test INR · Latest 90 capture days</h2>
         {!data.trend.length?<p>No captures in this period.</p>:<ResponsiveContainer width="100%" height={230}>
           <AreaChart data={data.trend.map(p=>({...p,amount:p.gross/100}))}><XAxis dataKey="day" fontSize={11}/><YAxis width={76} fontSize={12}/>
             <Tooltip/><Area dataKey="amount" type="linear" stroke="#1757d7" strokeWidth={3} fill="#dbeafe" dot/></AreaChart>

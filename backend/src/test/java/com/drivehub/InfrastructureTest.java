@@ -61,6 +61,32 @@ class InfrastructureTest {
                         .doesNotExist("Access-Control-Allow-Origin"));
     }
 
+    @Test void loginQuotaFollowsNormalizedAccountAcrossPeers() throws Exception {
+        String email = "quota@example.invalid";
+        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(email.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        String key = "drivehub:limit:login:account:" + digest;
+        catalogRedis.opsForValue().set(key, "19", java.time.Duration.ofMinutes(1));
+        for (int i = 0; i < 2; i++) {
+            String peer = "192.0.2." + (30 + i);
+            var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/login")
+                    .with(req -> { req.setRemoteAddr(peer); return req; }).contentType("application/json")
+                    .content(new tools.jackson.databind.ObjectMapper().writeValueAsBytes(java.util.Map.of(
+                            "email", i == 0 ? email : "Quota@example.invalid", "password", java.util.UUID.randomUUID().toString())));
+            var response = mvc.perform(request).andReturn().getResponse();
+            assertThat(response.getStatus()).isEqualTo(i == 0 ? 401 : 429);
+            if (i == 1) assertThat(response.getHeader("Retry-After")).isNotBlank();
+        }
+        assertThat(catalogRedis.opsForValue().get(key)).isEqualTo("21");
+    }
+
+    @Test void rejectsOversizedDtoBeforeValidation() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/register")
+                .with(req -> { req.setRemoteAddr("192.0.2.70"); return req; })
+                .contentType("application/json").content(" ".repeat(256 * 1024) + "{}"))
+                .andExpect(status().is(413)).andExpect(jsonPath("$.code").value("BODY_TOO_LARGE"));
+    }
+
     @Test void redisThrottleIgnoresForwardedAddress() throws Exception {
         for(int i=0;i<16;i++){
             var response=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/register")
@@ -189,7 +215,8 @@ class InfrastructureTest {
     }
 
     @Test
-    void concurrentRegistrationCommitsOneAccount() throws Exception {
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void concurrentRegistrationCommitsOneAccount(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
         var start = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.Callable<Integer> register = () -> {
             start.await();
@@ -202,6 +229,7 @@ class InfrastructureTest {
             start.countDown();
             assertThat(java.util.List.of(first.get(),second.get())).containsExactlyInAnyOrder(201,409);
         }
+        assertThat(output.getAll()).doesNotContain("race@example.invalid");
     }
 
     @Test

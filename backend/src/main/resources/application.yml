@@ -49,3 +49,7 @@ drivehub:
       webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 spring.jackson.deserialization.fail-on-unknown-properties: true
+
+# Vendor JDBC diagnostics can include the submitted email in duplicate-key messages.
+# The API handler retains the request ID and exception type for unexpected failures.
+logging.level.org.hibernate.orm.jdbc.error: "OFF"

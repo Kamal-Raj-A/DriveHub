@@ -49,8 +49,8 @@ A disposable localhost Compose stack applied V1–V5 to fresh MySQL. Playwright 
 
 The final run passed vendor publication, mobile customer date selection and reservation, access to Pay Now, vendor booking details, admin catalog and service booking visibility, customer cancellation and opening the existing pending rental. The booking screen fit a 390-pixel viewport. The temporary stack and volumes were removed.
 
-No external checkout was performed for a service. The real ₹10 Test Mode result in the payment report was a Phase 6 rental. Public webhook delivery remains pending. V5 was verified on disposable databases. The normal development database will migrate on the next backend startup. The MVP supports one bay, whole-minute starts and fixed published terms. Completion is time-based. Vendor blocking may need to wait for the expiry worker to clear a stale claim.
+Phase 7 did not include a hosted service checkout. The real ₹10 Test Mode result in the payment report was a Phase 6 rental. Public webhook delivery remains pending. V5 was verified on disposable databases. The development database subsequently migrated through V6. The MVP supports one bay, whole-minute starts and fixed published terms. Completion is time-based. Vendor blocking may need to wait for the expiry worker to clear a stale claim.
 
 ## Release follow-up
 
-This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the latest regression, V6 migration, hosted Test Mode service payment and pending external checks.
+This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.

@@ -62,4 +62,4 @@ This is a contention and database-integrity test using a single application proc
 
 ## Release follow-up
 
-This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the latest regression, V6 migration, hosted Test Mode service payment and pending external checks.
+This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.

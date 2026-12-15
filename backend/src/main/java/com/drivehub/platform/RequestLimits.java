@@ -3,6 +3,11 @@ package com.drivehub.platform;
 import com.drivehub.identity.CurrentUser;
 import jakarta.servlet.http.*;
 import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import com.drivehub.identity.IdentityFailure;
+import org.springframework.http.HttpStatus;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -12,7 +17,7 @@ import org.springframework.web.servlet.*;
 import org.springframework.web.servlet.config.annotation.*;
 
 @Component
-class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
+public class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
     private final StringRedisTemplate redis;
     private final Environment config;
     private static final DefaultRedisScript<Long> LIMIT=new DefaultRedisScript<>("""
@@ -41,19 +46,35 @@ class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
         }
         return local(key,limit,now);
     }
+    // Use the same normalization as account lookup. Never store email addresses in Redis keys.
+    public void checkLogin(String email, HttpServletResponse response) {
+        String digest;
+        try {
+            byte[] bytes = email.strip().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+            digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        long wait = retry("login:account:" + digest, config.getProperty("drivehub.limits.login", Integer.class, 20));
+        if (wait > 0) {
+            response.setHeader("Retry-After", Long.toString(wait));
+            throw new IdentityFailure(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many login attempts. Retry shortly.");
+        }
+    }
     @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler) throws Exception {
         String path=String.valueOf(req.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         String group=switch(path){
             case "/api/v1/auth/login" -> "login";
             case "/api/v1/auth/register","/api/v1/auth/register/vendor" -> "register";
             case "/api/v1/me/bookings/rentals","/api/v1/me/bookings/services" -> "booking";
-            case "/api/v1/me/bookings/{id}/payment-order" -> "order";
+            case "/api/v1/me/bookings/{id}/payment-order", "/api/v1/me/bookings/{id}/payment-verification" -> "order";
             default -> path.startsWith("/api/v1/cars") || path.startsWith("/api/v1/services") ||
                     path.startsWith("/api/v1/service-slots") || path.endsWith("/{id}/reviews") ? "catalog":null;
         };
         if(group==null)return true;
         var auth=SecurityContextHolder.getContext().getAuthentication();
-        String subject=auth!=null && auth.getPrincipal() instanceof CurrentUser user?"user:"+user.id():"ip:"+req.getRemoteAddr();
+        boolean anonymousRoute = group.equals("login") || group.equals("register");
+        String subject=!anonymousRoute && auth!=null && auth.getPrincipal() instanceof CurrentUser user?"user:"+user.id():"ip:"+req.getRemoteAddr();
         int limit=config.getProperty("drivehub.limits."+group,Integer.class,switch(group){
             case "login" -> 20; case "register" -> 15; case "catalog" -> 180; default -> 30;
         });

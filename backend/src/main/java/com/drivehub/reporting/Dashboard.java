@@ -40,7 +40,8 @@ class Dashboard {
         }
         long cars=count("cars WHERE "+scope,args), active=count("cars WHERE active AND "+scope,args);
         metrics.put("Total cars",cars);metrics.put("Active cars",active);metrics.put("Inactive cars",cars-active);
-        metrics.put("Published services",count("maintenance_services s JOIN vendors v ON v.id=s.vendor_id JOIN users u ON u.id=v.owner_user_id WHERE s.active AND u.status='ACTIVE' AND v.approval_status='APPROVED' AND "+scope,args));
+        metrics.put("Published services",count("maintenance_services s JOIN vendors v ON v.id=s.vendor_id JOIN users u ON u.id=v.owner_user_id WHERE s.active AND u.status='ACTIVE' AND v.approval_status='APPROVED' " +
+                "AND EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role='VENDOR') AND "+scope,args));
         metrics.put("Upcoming appointments",count("bookings WHERE status='CONFIRMED' AND kind='SERVICE' AND starts_at>=UTC_TIMESTAMP(6) AND "+scope,args));
         metrics.put("Reconciliation exceptions",count("payment_cases c LEFT JOIN payment_orders o ON o.id=c.order_id LEFT JOIN bookings b ON b.id=o.booking_id WHERE c.state='OPEN' AND c.reason<>'PAID_CANCELLATION' AND "+scope,args));
         String base=" FROM bookings b LEFT JOIN payment_orders o ON o.booking_id=b.id LEFT JOIN payments p ON p.applied_order_id=o.id ";

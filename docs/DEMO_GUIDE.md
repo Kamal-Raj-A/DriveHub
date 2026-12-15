@@ -10,9 +10,9 @@ Use a separate local Compose project and unique data for a rehearsal. See [local
 4. In My Fleet → Availability, choose future dates, enter a reason and block the interval. Check the public quote, then unblock. Never remove another booking’s claim.
 5. In My Services → Add service, set a name, workshop location, category, description, ₹10 and 30 minutes. Publish an IST time tomorrow. Try a second overlapping slot for the same vendor and show the conflict. Publish an adjacent time and block that spare slot.
 
-### Reactivate the existing Hyundai Creta manually
+### Reactivate an inactive listing
 
-Only perform this in the regular database if the owner wants to publish the vehicle. Sign in with its owning vendor account. Open My account → My Fleet and locate the Creta by registration. Check that it is inactive. Complete any edits first. Click **Request reactivation** once and confirm **PENDING · Active**. It is still private. Sign in as admin, open **Car listings**, set approval to PENDING and publication to Active. Match the registration, review the terms and select **Approve**. In a signed-out browser open Explore Cars, clear date and price filters and search Hyundai in its city. Confirm the Creta is visible. A pending inactive listing cannot be approved directly. No direct database edit is needed.
+Create a disposable listing, have an administrator approve it, then deactivate it. Sign in with its owning vendor account. Open My account → My Fleet and locate the vehicle by registration. Check that it is inactive. Complete any edits first. Click **Request reactivation** once and confirm **PENDING · Active**. It is still private. Sign in as admin, open **Car listings**, set approval to PENDING and publication to Active. Match the registration, review the terms and select **Approve**. In a signed-out browser open Explore Cars, clear date and price filters and search by make and city. Confirm the vehicle is visible. A pending inactive listing cannot be approved directly. No direct database edit is needed.
 
 ## Customer and payment
 

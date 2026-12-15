@@ -1,6 +1,6 @@
 # Phase 8 verification · 13 December 2026
 
-Local baseline `1f23895` records approved Phase 7 following Phase 6 checkpoint `61c4d0a`. All new tests used independent data. The owner’s database, environment and original migrations were left untouched.
+Local baseline `1167b0b` records approved Phase 7 following Phase 6 checkpoint `743b9ef`. All new tests used independent data. The owner’s database, environment and original migrations were left untouched.
 
 ## Owner-reported acceptance
 
@@ -79,8 +79,8 @@ npm.cmd run typecheck
 npm.cmd run build
 ```
 
-For the UI follow the README startup instructions. In separate sessions deactivate and resubmit a vendor vehicle, verify public absence, approve it as admin, then check the vendor inbox. Reserve a future appointment as a customer and verify the unpaid booking and cancellation in each dashboard. For review moderation use a completed Test Mode booking, submit a rating, publish it and then hide it. Verify that the public average updates after refreshing. Full accessibility, external delivery, service payment, remote CI and deployment remain final acceptance tasks.
+For the UI follow the README startup instructions. In separate sessions deactivate and resubmit a vendor vehicle, verify public absence, approve it as admin, then check the vendor inbox. Reserve a future appointment as a customer and verify the unpaid booking and cancellation in each dashboard. For review moderation use a completed Test Mode booking, submit a rating, publish it and then hide it. Verify that the public average updates after refreshing. Phase 9 verified hosted service payment and remote CI. Full accessibility testing, external webhook delivery and public deployment remain open.
 
 ## Release follow-up
 
-This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the latest regression, V6 migration, hosted Test Mode service payment and pending external checks.
+This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.

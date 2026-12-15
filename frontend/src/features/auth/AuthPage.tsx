@@ -15,7 +15,12 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const submit = useMutation({
     mutationFn: async (form: Record<string, string>) => {
       if (register) await request(mode === 'vendor' ? '/auth/register/vendor' : '/auth/register', 'POST', form)
-      return request<Session>('/auth/login', 'POST', { email: form.email, password: form.password })
+      try {
+        return await request<Session>('/auth/login', 'POST', { email: form.email, password: form.password })
+      } catch (error) {
+        if (!register) throw error
+        throw new Error('Your account was created. Automatic sign-in failed. Use Sign in to retry.', { cause: error })
+      }
     },
     gcTime: 0,
     onSettled: (): void => { submit.reset() },

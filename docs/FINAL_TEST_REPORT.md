@@ -1,6 +1,6 @@
 # DriveHub release verification · 13 December 2026
 
-Local checkpoint `606fc9c` preserves approved Phase 8. The release candidate is the subsequent local commit on main. No application modules were regenerated during the final audit. Use `git log -1 --oneline` to identify it. No public deployment, GitHub push or remote CI run is part of this evidence.
+This report records Phase 9 verification at commit bb1ee37, following Phase 8 at 1293fc9. [Phase 9 CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) subsequently passed all 46 backend tests and frontend checks. The [Phase 10A report](PHASE10A_REPORT.md) covers the subsequent migration and 48-test suite.
 
 ## Database preservation
 
@@ -15,7 +15,7 @@ The regular Docker MySQL and Redis services reported healthy. The backend ran on
 | Captures | 1 | 1 |
 | Applied amount in paise | 749964 | 749964 |
 
-The review, unread notification and refund flag queries succeeded. The Creta remained inactive and PENDING. No owner password was used to impersonate existing customers. Login was verified with disposable accounts. Existing user credential usability was not independently tested. No regular data or Docker volumes were deleted. The upgrade regression also migrated an independent V5 database with a fixture account, and fresh installs reached V6.
+The review, unread notification and refund flag queries succeeded. The inspected vehicle remained inactive and PENDING. No owner password was used to impersonate existing customers. Login was verified with disposable accounts. Existing user credential usability was not independently tested. No regular data or Docker volumes were deleted. The upgrade regression also migrated an independent V5 database with a fixture account, and fresh installs reached V6.
 
 ## Local regression
 
@@ -49,11 +49,11 @@ The browser exercise sampled navigation, focus and forms. It was not an exhausti
 
 The release Compose build ran with random isolated credentials and payments disabled. Backend, web, MySQL and Redis were healthy. Only the web host port was mapped, to 127.0.0.1:18091. The homepage, direct /cars route, API health, cars and services returned 200. Actuator and Swagger returned 404 through the proxy. Anonymous admin dashboard returned 401. Verification stopped the temporary containers and retained their volumes.
 
-The root .env is ignored and untracked. A local comparison searched tracked candidates, history and frontend assets for configured values and recognizable key patterns without printing values. Gitleaks 8.24.3 checked all seven pre-release commits. Its single generic-key match at d6e8f2f, .env.example line 17 was an empty JWT_SIGNING_SECRET assignment. No actual secret was identified. Scanning cannot prove absence of all private material. The same line was checked against the original blob and the TTL setting followed it. No rule or fingerprint was excluded. The destination origin returned zero refs. The workflow uses read-only repository permissions, pinned action commits, Java 21, Docker and Node 22. GitHub publication and remote CI require owner approval.
+The root .env is ignored and untracked. A local comparison searched tracked candidates, history and frontend assets for configured values and recognizable key patterns without printing values. Gitleaks 8.24.3 checked all seven pre-release commits. Its single generic-key match at a0264d7, .env.example line 17 was an empty JWT_SIGNING_SECRET assignment. No actual secret was identified. Scanning cannot prove absence of all private material. The same line was checked against the original blob and the TTL setting followed it. No rule or fingerprint was excluded. The destination had no refs before publication. The workflow uses read-only repository permissions, pinned action commits, Java 21, Docker and Node 22. The release was subsequently published on GitHub.
 
 ### Release audit scope
 
-The recorded Maven, frontend, payment and Compose evidence was retained on resumption. No runtime source or dependency changed after the verified build. The remaining work was documentation, local secret inspection and release preparation. The [advisory register](SECURITY.md) identifies every open match by package and affected branch.
+The [security register](SECURITY.md) retains the original three Spring findings and links to their remediation in Phase 10A.
 
 The staged diff passed `git diff --cached --check`. The 39 changed files were reviewed against the release scope. Reading the tree from `git write-tree` covered all 149 files, including unchanged sources. The local comparison found no configured secret matches or excluded artifacts. Gitleaks 8.24.3 reported no leaks in a read-only export of the exact staged files or in the separate frontend production bundle. The history finding above remains documented without a suppression.
 

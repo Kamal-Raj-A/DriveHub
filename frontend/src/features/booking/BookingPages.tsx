@@ -85,6 +85,8 @@ export function BookingList({area}: {area:Area}) {
         <option value="">All bookings</option><option value="RENTAL">Rentals</option><option value="SERVICE">Services</option></select></label>
       <label>Status<select aria-label="Status" className={field} value={params.get('status')||''} onChange={e=>filter('status',e.target.value)}>
         <option value="">All statuses</option>{states.map(state=><option key={state}>{state}</option>)}</select></label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={params.get('upcoming')==='true'}
+        onChange={e=>filter('upcoming',e.target.checked?'true':'')}/>Upcoming only</label>
       {area==='admin' && [['from','Starts from'],['to','Starts before']].map(([key,label])=><label key={key}>{label}
         <input className={field} type="date" value={params.get(key)||''} onChange={e=>filter(key,e.target.value)}/></label>)}
     </div>

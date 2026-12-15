@@ -1,6 +1,6 @@
 # Software requirements
 
-DriveHub serves customers, independent car-rental and vehicle-service vendors, and platform administrators. The seven-day MVP succeeds when a reviewer can follow one rental and one service appointment from approved inventory to a verified test payment, and can inspect what happens when two customers want the same inventory.
+DriveHub serves customers, independent car-rental and vehicle-service vendors, and platform administrators. The core acceptance criterion is that a reviewer can follow one rental and one service appointment from approved inventory to a verified test payment, and can inspect what happens when two customers want the same inventory.
 
 ## Actors and functional acceptance
 
@@ -13,20 +13,20 @@ DriveHub serves customers, independent car-rental and vehicle-service vendors, a
 | F05 | Service appointment | Approved vendors publish priced, non-overlapping appointments for one service bay per vendor. A customer selects a published future slot. Two attempts at the same slot produce at most one active booking. Cancellation or expiry allows a new claim while the slot is still eligible. |
 | F06 | Payment | Only the owner can request checkout for an eligible hold. The server creates one test order per booking. A verified capture with the expected order, amount and currency confirms a still-valid hold. A browser callback, an authorization alone or a failed attempt cannot confirm it. |
 | F07 | Booking lifecycle | Customers can list and inspect their own bookings, see payment progress and cancel eligible bookings. Expiry or cancellation releases inventory in the same commit. Confirmed bookings complete after their scheduled end. |
-| F08 | Vendor operations | A vendor sees its own rental and service bookings and gross earnings from completed bookings with an applied capture. Show the period and currency. Exclude cancelled bookings and unapplied receipts. |
-| F09 | Administration | Admins decide vendor and listing applications, enable/disable users, monitor platform bookings and payments, inspect reconciliation cases and moderate reviews. Dashboard totals agree with filtered underlying records. |
+| F08 | Vendor operations | A vendor sees only its own bookings and applied Test Mode captures. Group by booking creation date in IST. Show confirmed cancellation refunds, net revenue and pending refund reviews separately. Exclude unapplied attempts. |
+| F09 | Administration | Admins decide vendor and listing applications, monitor platform bookings and payments, inspect reconciliation cases and moderate reviews. Account status management remains an operator task. Dashboard totals agree with filtered underlying records. |
 | F10 | Reviews | The owner of a COMPLETED booking can submit one review with a 1–5 rating and text. Moderation determines public visibility. The reviewed vendor and car, if any, are derived from the booking. |
 | F11 | Notifications and abuse controls | Customers can read booking-state notifications in the app. A retried event produces one notification per transition. Limit login, registration and hold attempts. Return a retry delay when throttled. |
 
 ## MVP business decisions
 
-These proposed policies bound the work for one developer. The 30-day cap limits the rows locked by a single rental, and one bay gives a service appointment an unambiguous capacity.
+The 30-day cap limits the rows locked by a single rental, and one bay gives a service appointment an unambiguous capacity.
 
 - Use INR, integer paise and one business timezone, `Asia/Kolkata`. Rental dates are local calendar dates. Service times, deadlines and audit timestamps are instants stored in UTC.
 - A rental occupies `[startDate, endDate)` for 1–30 days. Pickup and return boundaries are local midnight for this date-only MVP. A new rental or appointment must start at least 15 minutes from the database decision time so checkout has its full hold window. Rental total is the number of occupied days times the snapshotted daily rate. Service total is the snapshotted slot price.
 - At `now >= expiresAt` a pending hold has expired, including at exact equality. The worker cleans up in batches. Availability and the next booking attempt honour the deadline even between worker runs.
 - Pending holds can be cancelled. A confirmed booking can be cancelled before its scheduled start. Confirmed cancellations receive full test-payment refund review. Completion is time-based after the rental return boundary or service end. A completed, expired or cancelled booking is terminal.
-- A payment processed after the deadline or after cancellation goes to an administrator for reconciliation, even if the provider recorded capture earlier. The refund workflow uses the provider's Test Mode dashboard and records a reference. Automated refunds, payouts, tax accounting and live payments are outside the seven-day scope.
+- A payment processed after the deadline or after cancellation goes to an administrator for reconciliation, even if the provider recorded capture earlier. The refund workflow uses the provider's Test Mode dashboard and records a reference. Automated refunds, payouts, tax accounting and live payments are outside the MVP scope.
 - Service appointments are for a customer's vehicle and independent of rental inventory. MVP scope uses one service bay, in-app notifications and a single web application.
 
 ## Quality requirements and evidence
@@ -41,7 +41,7 @@ These proposed policies bound the work for one developer. The 30-day cap limits 
 | N06 | Reproducible operation | Start a clean Compose stack, migrate an empty MySQL 8.4 database and run wrapper verification and frontend checks in CI. Application startup validates required configuration. Redis loss preserves inventory correctness. |
 | N07 | Traceability | Follow one request through its booking ID, event disposition and any reconciliation case using redacted logs. Persist actor and time for admin decisions. Show that normal demo data created through the application survives a restart. |
 
-Use the [database design](DATABASE_DESIGN.md) for the enforcing constraints and the [progress checklist](PROGRESS.md) to record evidence. These are acceptance targets for implementation.
+Use the [database design](DATABASE_DESIGN.md) for the enforcing constraints and the [progress checklist](PROGRESS.md) for evidence against these requirements.
 
 ## Acceptance status
 

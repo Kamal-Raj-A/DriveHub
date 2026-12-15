@@ -46,7 +46,7 @@ For the single-bay calendar, lock the vendor row when publishing or editing an o
 | `car_days` | PK `(car_id, rental_date)`, FK `car_id` to cars. A booking claim has `booking_id` and a null `block_reason`. A vendor block has a null `booking_id` and a non-empty `block_reason`. Enforce the two alternatives with a CHECK. Composite FK `(booking_id, car_id)` references `bookings(id, car_id)`. |
 | `slot_claims` | `slot_id` is both PK and FK to service_slots. `booking_id` is NOT NULL and UNIQUE. Composite FK `(booking_id, slot_id)` references `bookings(id, slot_id)`. Rebooking a released slot creates a new booking history row. |
 
-Phase 5 migration `V3__rental_snapshots.sql` adds `vehicle_label` (make and model) and `pickup_label` (pickup location and city) to bookings. Rental creation always copies these alongside the V1 price, owner, dates and duration. The migration backfills existing rental rows from their current listing. Service rows can leave the labels null. V1 already supplies the unique customer/request key, binary SHA-256 digest, car-day primary key, lifecycle indexes and 15-minute check.
+Phase 5 migration `V3__rental_snapshots.sql` adds `vehicle_label` (make and model) and `pickup_label` (pickup location and city) to bookings. Rental creation always copies these alongside the V1 price, owner, dates and duration. The migration backfills existing rental rows from their current listing. V5 adds service_label. New appointments snapshot the slot label and location, leaving vehicle_label null. V1 already supplies the unique customer/request key, binary SHA-256 digest, car-day primary key, lifecycle indexes and 15-minute check.
 
 V4 adds next_check_at, check_count and a due-time/indexed ID scan to payment_orders. A conditional update claims the next polling window before the worker contacts Razorpay. V1 supplies the unique booking/order, event ID, provider payment ID, applied order, case key and booking/status notification constraints.
 
@@ -67,20 +67,20 @@ V4 adds next_check_at, check_count and a due-time/indexed ID scan to payment_ord
 | `payment_cases` | `id` PK, `case_key` UNIQUE, reason, optional FKs to event, local order and payment, OPEN/RESOLVED state, created/resolved times, resolving admin FK and resolution/reference. Use one refund case key per provider payment ID for late captures and paid cancellations. Record unresolved order-creation cases by local order ID. |
 | `reviews` | `id` PK, `booking_id` UNIQUE NOT NULL FK, rating with CHECK 1–5, text, moderation state (PENDING/PUBLISHED/HIDDEN), timestamps and deciding admin FK. Author and review subject come from the completed booking. |
 | `notifications` | `id` PK, `recipient_user_id` FK, `booking_id` FK, `booking_status`, `created_at`, nullable `read_at`. UNIQUE `(booking_id, booking_status)` for customer lifecycle notices. |
-| `audit_log` | `id` PK, `actor_user_id` FK for admin decisions, action, target type/ID, timestamp, reason and correlation ID. Append only through privileged application services. Store status and references without raw credentials or webhook payloads. |
+| `audit_log` | `id` PK, `actor_user_id` FK for review moderation, action, target type/ID, timestamp, reason and correlation ID. Append only through privileged application services. Store status and references without raw credentials or webhook payloads. |
 
 The order's booking FK and the unique applied order on payments give each booking one applied payment. The event primary key handles transport retries. The payment ID and applied-order keys handle two different events about the same money. These checks address distinct failure cases. Match order/booking snapshots and verify the hold in the same transaction that applies a capture. An unknown order remains replayable in the inbox. [Webhook processing sequence](ARCHITECTURE.md)
 
 ## Indexes and operational queries
 
-| Query | Planned leading index or access path |
+| Query | Available index or access path |
 | --- | --- |
 | Public car search and approval queues | `cars(approval_status, active, city, daily_rate_minor, id)`, `cars(vendor_id, id)` and `vendors(approval_status, id)`. Verify with EXPLAIN before adding indexes for combinations of optional filters. |
 | Rental availability and release | Check for an occupied day using the `car_days(car_id, rental_date)` PK range with `date >= start AND date < end`. Join its booking to exclude expired PENDING holds. A block or an active booking excludes the car. Index `car_days(booking_id, car_id)` supports release and its FK. |
 | Offered service times | `service_slots(vendor_id, offered, starts_at, id)` for the calendar. Probe slot_claims by PK and its booking for availability. |
-| Customer/vendor history and earnings | `bookings(customer_id, created_at, id)` and `bookings(vendor_id, status, ends_at, id)`. Sum one applied capture per COMPLETED booking ending in the requested period. |
+| Customer/vendor history and earnings | `bookings(customer_id, created_at, id)` and `bookings(vendor_id, status, ends_at, id)`. V6 adds (created_at, id) and (vendor_id, created_at, id) for dashboard activity. Group applied captures by booking creation date. Subtract only confirmed cancellation refunds for net revenue. |
 | Lifecycle jobs | `bookings(status, expires_at, id)` for expiry and `bookings(status, ends_at, id)` for completion. Process bounded batches. |
-| Recovery and moderation | `webhook_inbox(state, next_attempt_at, event_id)`, `payment_orders(state, updated_at)`, `payment_cases(state, created_at, id)`, `reviews(moderation_state, id)` and `notifications(recipient_user_id, created_at, id)`. |
+| Recovery and moderation | `webhook_inbox(state, next_attempt_at, event_id)`, `payment_orders(next_check_at, id)`, `payment_cases(state, created_at, id)`, `reviews(moderation_state, id)` and `notifications(recipient_user_id, created_at, id)`. |
 
 V6 allows nullable notification booking references and statuses for non-lifecycle updates. Unique event_key supports business and case events, with message and destination fields. The existing booking/status uniqueness still protects confirmations. Unread, published review and booking activity indexes support inbox, moderation and reporting reads. Payment cases add refund_confirmed, default false. Earlier free-text resolutions do not imply refunds. Audit entries record review decisions, moderator, reason and time.
 
