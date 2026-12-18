@@ -18,11 +18,11 @@ export function AppLayout(){
           <span className="rounded-xl bg-blue-700 p-2 text-white"><CarFront size={22}/></span><span>Drive<span className="text-blue-700">Hub</span></span>
         </Link>
         <nav aria-label="Marketplace" className="order-last flex w-full flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold md:order-none md:w-auto">
-          <NavLink to="/cars">Explore Cars</NavLink><NavLink to="/services">Explore Services</NavLink>
+          <NavLink to="/cars">Explore Cars</NavLink><NavLink to="/services">Explore Services</NavLink><NavLink to="/about">About &amp; support</NavLink>
           {user?.roles.includes('CUSTOMER')&&<><NavLink to="/me/bookings">My Bookings</NavLink><NavLink to="/me/payments">Payment history</NavLink></>}
         </nav>
         <nav aria-label="Account" className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-          {user?<><NoticeBell/><Link to={home(user)} className="flex items-center gap-1 text-blue-700"><LayoutDashboard size={16}/>My account</Link>
+          {user?<><NoticeBell/><Link to="/security">Security</Link><Link to={home(user)} className="flex items-center gap-1 text-blue-700"><LayoutDashboard size={16}/>My account</Link>
             {user.roles.includes('CUSTOMER')&&home(user)!=='/customer'&&<Link to="/customer">Customer</Link>}
             <Link to="/" onClick={logout}>Sign out</Link></>:<><Link to="/login">Sign in</Link><Link to="/register" className="rounded-lg bg-blue-700 px-4 py-2 text-white">Register</Link></>}
         </nav>
@@ -36,7 +36,7 @@ export function AppLayout(){
     </main>
     <footer className="mt-12 bg-slate-950 px-6 py-10 text-sm text-slate-300">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5">
-        <strong className="text-xl text-white">DriveHub</strong><Link to="/cars">Car rentals</Link><Link to="/services">Vehicle care</Link>
+        <strong className="text-xl text-white">DriveHub</strong><Link to="/cars">Car rentals</Link><Link to="/services">Vehicle care</Link><Link to="/about">About us</Link><Link to="/contact#contact">Contact &amp; FAQ</Link>
         {!user&&<Link to="/register/vendor">Become a vendor</Link>}<span>India · INR · Test Mode</span>
       </div>
       {import.meta.env.DEV&&<details className="mx-auto mt-6 max-w-7xl"><summary>System status</summary><ApiStatus/></details>}

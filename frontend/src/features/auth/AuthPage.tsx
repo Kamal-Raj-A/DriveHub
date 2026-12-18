@@ -1,3 +1,4 @@
+import { PasswordFields,passwordError } from './Security'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
@@ -14,17 +15,16 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const register = mode !== 'login'
   const submit = useMutation({
     mutationFn: async (form: Record<string, string>) => {
-      if (register) await request(mode === 'vendor' ? '/auth/register/vendor' : '/auth/register', 'POST', form)
-      try {
-        return await request<Session>('/auth/login', 'POST', { email: form.email, password: form.password })
-      } catch (error) {
-        if (!register) throw error
-        throw new Error('Your account was created. Automatic sign-in failed. Use Sign in to retry.', { cause: error })
+      if(register){
+        await request(mode==='vendor'?'/auth/register/vendor':'/auth/register','POST',form)
+        navigate('/verify',{state:{email:form.email,sent:true}})
+        return
       }
+      return request<Session>('/auth/login','POST',form)
     },
     gcTime: 0,
     onSettled: (): void => { submit.reset() },
-    onSuccess: session => { auth.begin(session); navigate(home(session.user), { replace: true }) },
+    onSuccess: session => { if(!session)return; auth.begin(session); navigate(home(session.user), { replace: true }) },
     onError: error => setValidation(error.message),
   })
   if (auth.user) return <Navigate replace to={home(auth.user)} />
@@ -32,10 +32,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
     event.preventDefault()
     const form = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>
     form.email = form.email.trim()
-    if (register && new TextEncoder().encode(form.password).length > 72) {
-      setValidation('Use a password of at most 72 UTF-8 bytes.')
-      return
-    }
+    if(register && passwordError(form)){setValidation(passwordError(form));return}
+    delete form.confirm
     setValidation('')
     submit.mutate(form)
   }
@@ -46,9 +44,8 @@ export function AuthPage({ mode }: { mode: Mode }) {
       {mode === 'vendor' && <><label>Business name<input name="businessName" autoComplete="organization" className={fieldStyle} maxLength={160} required /></label>
         <label>City<input name="city" autoComplete="address-level2" className={fieldStyle} maxLength={100} required /></label></>}
       <label>Email<input name="email" type="email" className={fieldStyle} maxLength={254} autoComplete="email" required /></label>
-      <label>Password<input name="password" type="password" className={fieldStyle} minLength={register ? 12 : 1} maxLength={72}
-        autoComplete={register ? 'new-password' : 'current-password'} required /></label>
-      {register && <p className="text-sm text-slate-600">Use at least 12 characters and at most 72 UTF-8 bytes.</p>}
+      {register?<PasswordFields/>:<><label>Password<input name="password" type="password" className={fieldStyle} autoComplete="current-password" required /></label>
+      <div className="flex flex-wrap justify-between text-sm text-blue-700"><Link to="/forgot-password">Forgot password?</Link><Link to="/verify">Verify email</Link></div></>}
       {validation && <p role="alert" className="text-sm text-red-700">{validation}</p>}
       <Button type="submit" disabled={submit.isPending}>{submit.isPending ? 'Submitting…' : register ? 'Create account' : 'Sign in'}</Button>
     </form>

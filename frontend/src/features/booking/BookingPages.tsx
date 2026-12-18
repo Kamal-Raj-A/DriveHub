@@ -1,3 +1,4 @@
+import { DemoNotice,useCheckout } from '@/features/payment/Status'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -27,6 +28,7 @@ export function Reserve({id, dates, preview}: {id:string; dates:string; preview:
   const {user,token} = useAuth()
   const navigate = useNavigate()
   const cache = useQueryClient()
+  const checkout=useCheckout()
   const range = new URLSearchParams(dates)
   const startDate = range.get('startDate')!
   const endDate = range.get('endDate')!
@@ -52,7 +54,8 @@ export function Reserve({id, dates, preview}: {id:string; dates:string; preview:
   return <section className="grid gap-3">
     {preview.available && <>
       <p>{startDate} to {endDate} · {preview.quantity} day(s) × {money((preview.unitPriceMinor??0)/100)} per day</p>
-      {user?.roles.includes('CUSTOMER') ? <Button type="button" className="w-fit bg-blue-700" disabled={reserve.isPending}
+      <DemoNotice/>
+      {user?.roles.includes('CUSTOMER') ? <Button type="button" className="w-fit bg-blue-700" disabled={!checkout.data?.available||!!checkout.error||reserve.isPending}
         onClick={()=>reserve.mutate()}>{reserve.isPending ? 'Reserving…' : 'Reserve car'}</Button>
         : !user && <Link className="text-blue-800 underline" to="/login">Sign in to reserve</Link>}
     </>}

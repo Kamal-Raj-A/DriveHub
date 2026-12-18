@@ -13,6 +13,8 @@ class Account {
     String displayName;
     String passwordHash;
     String status;
+    String verification;
+    long securityVersion;
     Instant createdAt;
     Instant updatedAt;
     @ElementCollection

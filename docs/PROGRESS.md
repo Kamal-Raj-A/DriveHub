@@ -193,3 +193,9 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Container recreation preserved six applied migrations, three synthetic users, two bookings, two car days, one slot claim and the inbox row. All roles regained access after restart. Redis returned PONG and retained an expiring test key across a separate restart.
 - [x] The final AMD64 and emulated ARM64 images ran Temurin 21.0.13.1+2 as UID 10001. Both default JVM trust managers validated a captured public Razorpay certificate chain offline and converted Kolkata midnight to the expected UTC instant. The ARM64 health command accepted UP and rejected DOWN on an HTTP 200 loopback fixture. These checks did not exercise provider delivery or a native ARM host.
 - [ ] Review residual findings, authorize publication and verify remote CI. Native ARM64 validation, Azure subscription checks, provider delivery and any public deployment remain separate gates.
+
+
+## Phase 10A.2 · Local enhancements
+
+- [ ] Account security and Mailpit in progress. Support, checkout, quotations, receipts, refunds, integration tests and local review pending.
+- [x] V7, recovery, OTP, session revocation, support and checkout availability. Infrastructure suite 15/15 and V6 upgrade passed. Clean npm install, typecheck and audit passed. Full regression and browser checks pending.

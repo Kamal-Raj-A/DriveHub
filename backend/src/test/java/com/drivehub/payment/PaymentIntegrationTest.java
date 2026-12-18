@@ -66,7 +66,7 @@ class PaymentIntegrationTest {
     String state() {return db.queryForObject("SELECT status FROM bookings WHERE id=?",String.class,booking);}
     Actor actor(String role) {
         String email=UUID.randomUUID()+"@example.invalid";
-        db.update("INSERT INTO users(email_normalized,display_name,password_hash,status,created_at,updated_at) VALUES (?,'Fixture','unused','ACTIVE',UTC_TIMESTAMP(),UTC_TIMESTAMP())",email);
+        db.update("INSERT INTO users(verification,email_normalized,display_name,password_hash,status,created_at,updated_at) VALUES ('VERIFIED',?,'Fixture','unused','ACTIVE',UTC_TIMESTAMP(),UTC_TIMESTAMP())",email);
         long id=num("SELECT id FROM users WHERE email_normalized=?",email);
         db.update("INSERT INTO user_roles VALUES (?,?)",id,role);
         var now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);

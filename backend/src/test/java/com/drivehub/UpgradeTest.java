@@ -15,9 +15,10 @@ class UpgradeTest {
                 sql.executeUpdate("INSERT INTO users(email_normalized,display_name,password_hash,status,created_at,updated_at) VALUES('upgrade@example.invalid','Upgrade','unused','ACTIVE',UTC_TIMESTAMP(),UTC_TIMESTAMP())");
                 assertThat(config.target("6").load().migrate().migrationsExecuted).isOne();
                 var restart=Flyway.configure().dataSource(mysql.getJdbcUrl(),mysql.getUsername(),mysql.getPassword()).load();
+                assertThat(restart.migrate().migrationsExecuted).isGreaterThanOrEqualTo(1);
                 restart.validate();
                 assertThat(restart.migrate().migrationsExecuted).isZero();
-                try(var rs=sql.executeQuery("SELECT COUNT(*) FROM users WHERE display_name='Upgrade'")){
+                try(var rs=sql.executeQuery("SELECT COUNT(*) FROM users WHERE display_name='Upgrade' AND verification='LEGACY'")){
                     rs.next();assertThat(rs.getInt(1)).isOne();
                 }
             }

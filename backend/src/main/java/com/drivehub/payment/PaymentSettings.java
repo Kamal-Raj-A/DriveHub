@@ -23,7 +23,7 @@ class PaymentSettings {
         available=enabled && keyId.matches("rzp_test_[A-Za-z0-9]+") && !secret.isBlank() && !webhookSecret.isBlank();
     }
     void requireAvailable() {
-        if (!available) throw new IdentityFailure(HttpStatus.SERVICE_UNAVAILABLE,"PAYMENTS_UNAVAILABLE","Test checkout is not configured.");
+        if (!available) throw new IdentityFailure(HttpStatus.SERVICE_UNAVAILABLE,"PAYMENTS_UNAVAILABLE","Test checkout is currently unavailable. Try again later.");
     }
     String authorization() {
         requireAvailable();

@@ -1,0 +1,78 @@
+import { useState,useEffect,type FormEvent } from 'react'
+import { Link,useLocation } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { request } from './api'
+import { useAuth } from './context'
+
+const field="w-full min-w-0 mt-1 rounded-lg border border-slate-300 p-3 focus:outline-blue-600"
+function Secret({label,name,current=false,onInput}:{label:string;name:string;current?:boolean;onInput?:(value:string)=>void}){
+ const [visible,toggle]=useState(false)
+ return <div><label htmlFor={name}>{label}</label><div className="relative">
+ <input id={name} name={name} required className={field+' pr-16'} autoComplete={current?'current-password':'new-password'}
+ type={visible?'text':'password'} onChange={e=>onInput?.(e.target.value)}/>
+ <button type="button" className="absolute right-3 top-4 text-sm text-blue-700" aria-label={(visible?'Hide ':'Show ')+label} onClick={()=>toggle(!visible)}>{visible?'Hide':'Show'}</button></div></div>
+}
+export function PasswordFields({change=false}:{change?:boolean}){
+ const [pass,set]=useState(''),[confirm,match]=useState('')
+ const length=[...pass].length,bytes=new TextEncoder().encode(pass).length
+ const score=length<15||bytes>72||new Set(pass).size<5?0:length<20?1:2
+ return <>{change&&<Secret label="Current password" name="current" current/>}
+ <Secret label="New password" name="password" onInput={set}/>
+ <div className="text-sm text-slate-600" aria-live="polite">
+ <div className="mb-2 flex gap-1">{[0,1,2].map(i=><div key={i} className={'h-1 flex-1 rounded '+(!pass||i>score?'bg-slate-200':['bg-red-500','bg-amber-500','bg-emerald-600'][score])}/>)}</div>
+ {pass&&<b>{['Weak','Moderate','Strong'][score]} · </b>}Use at least 15 characters. Spaces welcome. {bytes}/72 UTF-8 bytes.</div>
+ <Secret label="Confirm new password" name="confirm" onInput={match}/>
+ {confirm&&pass!==confirm&&<p role="alert" className="text-red-700">Passwords must match.</p>}</>
+}
+export function passwordError(form:Record<string,string>){
+ if(!form.password.trim()||[...form.password].length<15||new TextEncoder().encode(form.password).length>72)return 'Use at least 15 characters within 72 UTF-8 bytes.'
+ return form.password===form.confirm?'':'Passwords must match.'
+}
+
+export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password'|'security'}){
+ const {state,hash}=useLocation()
+ const {token,logout}=useAuth()
+ const verify=mode==='verify',forgot=mode==='forgot-password',change=mode==='security'
+ const [reset]=useState(()=>hash.slice(1))
+ const [email,setEmail]=useState<string>(state?.email??'')
+ const [code,setCode]=useState(''),[wait,setWait]=useState(state?.sent?60:0)
+ const [busy,setBusy]=useState(false),[done,setDone]=useState(''),[error,setError]=useState('')
+ useEffect(()=>{if(hash)window.history.replaceState(window.history.state,'',window.location.pathname)},[hash])
+ useEffect(()=>{if(wait){const id=setTimeout(()=>setWait(wait-1),1000);return()=>clearTimeout(id)}},[wait])
+ async function send(e:FormEvent<HTMLFormElement>){
+  e.preventDefault()
+  const form=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
+  const resend=(e.nativeEvent as SubmitEvent).submitter?.id==='resend'
+  if(busy)return
+  setBusy(true);setError('')
+  try{
+   if(verify||forgot){
+    if(!email){setEmail(form.email.trim());setWait(0)}
+    await request('/auth/'+(resend?'resend':mode),'POST',{email:email||form.email.trim(),...(verify&&!resend?{code}:{})})
+    if(resend){setWait(60);setCode('');return}
+    setDone(verify?'Email verified. Sign in to continue.':'If an eligible account exists with this email, password reset instructions will be sent.')
+   }else{
+    const issue=passwordError(form)
+    if(issue)throw Error(issue)
+    await request(change?'/me/password':'/auth/reset-password','POST',change?form:{...form,token:reset},change?token:undefined)
+    logout();setDone('Password updated. Sign in with your new password.')
+   }
+  }catch(err){setError((err as Error).message)}finally{setBusy(false)}
+ }
+ const missing=mode==='reset-password'&&!reset
+ return <section className="mx-auto grid w-full max-w-md gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+ <strong className="text-blue-700">DriveHub · Account security</strong>
+ <h1 className="text-3xl font-bold">{verify?'Verify your email':forgot?'Forgot password?':change?'Change password':'Reset password'}</h1>
+ {done?<p role="status">{done}</p>:missing?<p role="alert">Invalid reset link.</p>:<form onSubmit={send} className="grid gap-4">
+ {(verify||forgot)&&(!email||forgot)&&<label>Registered email<input className={field} type="email" name="email" autoComplete="email" defaultValue={email} required/></label>}
+ {verify&&<>{email&&<p>Code for {email.replace(/^(.).*@/,'$1•••@')} <button type="button" className="text-blue-700" onClick={()=>{setEmail('');setCode('')}}>Change email</button></p>}
+ <label>Six-digit code<input className={field+' text-center text-2xl tracking-[0.4em]'} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} pattern="[0-9]{6}" /></label>
+ <p className="text-sm text-slate-600">Use the latest email. Codes expire after 10 minutes.</p></>}
+ {!verify&&!forgot&&<PasswordFields change={change}/>}
+ {error&&<p role="alert" className="text-red-700">{error}</p>}
+ <Button disabled={busy||verify&&code.length!==6}>{busy?'Please wait…':verify?'Verify email':forgot?'Send Reset Link':change?'Update Password':'Reset Password'}</Button>
+ {verify&&<button id="resend" disabled={busy||!!wait} className="text-blue-700 disabled:text-slate-500">{wait?'Resend in '+wait+'s':'Send a new code'}</button>}
+ </form>}
+ {mode==='reset-password'&&!done&&<Link className="text-blue-700" to="/forgot-password">Request another reset link</Link>}
+ <Link className="text-blue-700" to="/login">Return to login</Link></section>
+}

@@ -1,3 +1,5 @@
+import { DemoNotice,useCheckout } from './Status'
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -29,6 +31,7 @@ async function loadCheckout() {
 export function PayNow({booking}:{booking:string}) {
   const {token}=useAuth()
   const cache=useQueryClient()
+  const checkout=useCheckout()
   const [message,setMessage]=useState('')
   const pay=useMutation({mutationFn:async()=>{
     setMessage('Preparing Test Mode checkout…')
@@ -51,8 +54,8 @@ export function PayNow({booking}:{booking:string}) {
       razorpay_payment_id:result.razorpay_payment_id,razorpay_order_id:result.razorpay_order_id,razorpay_signature:result.razorpay_signature
     },token)
     setMessage(verified.disposition==='PROCESSED'?'Payment verified.':verified.disposition==='REVIEW'?'Payment is under review.':'Awaiting provider capture.')
-  },onError:()=>setMessage(''),onSettled:()=>Promise.all(['bookings','payments','cases'].map(k=>cache.invalidateQueries({queryKey:[k]})))})
-  return <div className="mt-3 grid gap-2"><Button className="w-full bg-blue-700 py-3 sm:w-56" disabled={pay.isPending} onClick={()=>pay.mutate()}>Pay Now</Button>
+  },onError:()=>setMessage('Check your booking status before retrying.'),onSettled:()=>Promise.all(['bookings','payments','cases'].map(k=>cache.invalidateQueries({queryKey:[k]})))})
+  return <div className="mt-3 grid gap-2"><DemoNotice/>{checkout.data?.available&&!checkout.error&&<Button className="w-full bg-blue-700 py-3 sm:w-56" disabled={pay.isPending} onClick={()=>pay.mutate()}>{pay.isPending?'Processing…':message||pay.error?'Retry test checkout':'Pay Now'}</Button>}<button className="w-fit underline" onClick={()=>void cache.invalidateQueries({queryKey:['bookings']})}>Refresh payment status</button>
     <p role="status">{message}</p>{pay.error && <ErrorText error={pay.error}/>}</div>
 }
 
@@ -62,13 +65,13 @@ type Review={id:string;bookingId:string|null;reason:string;state:string;provider
 export function PaymentHistory({admin=false}:{admin?:boolean}) {
   const {token,user}=useAuth()
   const [page,setPage]=useState(0)
-  const list=useQuery({queryKey:['payments',user?.id,admin,page],queryFn:()=>request<Payment[]>((admin?'/admin':'/me')+'/payments?page='+page,'GET',undefined,token)})
+  const list=useQuery({refetchInterval:15000,queryKey:['payments',user?.id,admin,page],queryFn:()=>request<Payment[]>((admin?'/admin':'/me')+'/payments?page='+page,'GET',undefined,token)})
   return <section className="grid gap-4"><h1 className="text-3xl font-semibold">{admin?'Platform payments':'Payment history'}</h1>
     <p>Razorpay Test Mode · Applied payments are recorded against their original reservation.</p>
     {list.isPending && <p role="status">Loading payments…</p>}{list.error && <ErrorText error={list.error}/>}
     {list.data?.length===0 && <p className={panel}>No payments recorded.</p>}
     {list.data?.map(p=><article className={panel} key={p.id}><strong>{p.kind} #{p.bookingId} · {p.currency==='INR'?money(p.amountMinor/100):p.amountMinor+' minor units '+p.currency}</strong>
-      <p className="status" data-state={p.applied?'CONFIRMED':''}>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p></article>)}
+      <p className="status" data-state={p.applied?'CONFIRMED':''}>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p><Link className="text-blue-700 underline" to={(admin?'/admin':'/me')+'/bookings/'+p.bookingId}>Booking details</Link></article>)}
     <Pager page={page} next={list.data?.length===25} change={setPage}/>
     {admin && <ReviewQueue/>}</section>
 }

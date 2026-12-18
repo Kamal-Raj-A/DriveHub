@@ -1,3 +1,5 @@
+import { Support } from './features/home/Support'
+import { Security } from './features/auth/Security'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,6 +28,9 @@ createRoot(container).render(
       <AuthProvider><BrowserRouter>
         <Routes>
           <Route element={<AppLayout />}>
+            {(['verify','forgot-password','reset-password'] as const).map(mode=><Route key={mode} path={mode} element={<Security key={mode} mode={mode}/>}/>)}
+            <Route element={<Protected/>}><Route path="security" element={<Security mode="security"/>}/></Route>
+            <Route path="about" element={<Support/>}/><Route path="contact" element={<Support/>}/>
             <Route index element={<LandingPage />} />
             <Route path="services" element={<Services/>}/>
             <Route path="services/:id" element={<Schedule/>}/>

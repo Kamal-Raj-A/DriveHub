@@ -42,16 +42,17 @@ class SecurityConfiguration {
                             long id;
                             try { id = Long.parseLong(token.getSubject()); }
                             catch (NumberFormatException ex) { throw new BadCredentialsException("Invalid subject"); }
-                            var current = identity.current(id);
+                            var current = identity.current(id,token.getClaim("sv"));
                             var authorities = current.roles().stream()
                                     .map(role -> new SimpleGrantedAuthority("ROLE_" + role.name())).toList();
                             return UsernamePasswordAuthenticationToken.authenticated(current,null,authorities);
                         })))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
                 .authorizeHttpRequests(routes -> {
-                    routes.requestMatchers(HttpMethod.GET,"/api/v1/health","/actuator/health").permitAll();
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/checkout","/api/v1/health","/actuator/health").permitAll();
                     if (docs) routes.requestMatchers(HttpMethod.GET,"/v3/api-docs","/v3/api-docs/**","/swagger-ui.html","/swagger-ui/**").permitAll();
-                    routes.requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/register/vendor","/api/v1/auth/login").permitAll();
+                    routes.requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/register/vendor","/api/v1/auth/login","/api/v1/auth/forgot-password","/api/v1/auth/reset-password","/api/v1/auth/verify","/api/v1/auth/resend").permitAll();
+                    routes.requestMatchers(HttpMethod.POST,"/api/v1/me/password").authenticated();
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/me").authenticated();
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/cars/*/reviews","/api/v1/services/*/reviews","/api/v1/vendors/*/reviews").permitAll();
                     routes.requestMatchers("/api/v1/me/notifications/**").authenticated();

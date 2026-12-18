@@ -13,11 +13,15 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1")
 class PaymentController {
+    record Availability(boolean available){}
+    @GetMapping("/checkout")
+    Availability availability(){return new Availability(settings.available);}
+    private final PaymentSettings settings;
     private final CheckoutService checkout;
     private final WebhookInbox inbox;
     private final PaymentReports reports;
-    PaymentController(CheckoutService checkout,WebhookInbox inbox,PaymentReports reports) {
-        this.checkout=checkout;this.inbox=inbox;this.reports=reports;
+    PaymentController(PaymentSettings settings,CheckoutService checkout,WebhookInbox inbox,PaymentReports reports) {
+        this.settings=settings;this.checkout=checkout;this.inbox=inbox;this.reports=reports;
     }
     @PostMapping("/me/bookings/{id}/payment-order")
     ResponseEntity<CheckoutService.Checkout> create(@PathVariable long id,@AuthenticationPrincipal CurrentUser user) {

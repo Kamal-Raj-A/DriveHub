@@ -28,6 +28,9 @@ import org.testcontainers.utility.DockerImageName;
 @ActiveProfiles("test")
 @Testcontainers
 class InfrastructureTest {
+    @org.junit.jupiter.api.BeforeEach void isolatePeerQuotas(){
+        for(String group:java.util.List.of("register","login","security")) catalogRedis.delete("drivehub:limit:"+group+":ip:127.0.0.1");
+    }
     @Container
     static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
 
@@ -159,6 +162,7 @@ class InfrastructureTest {
     }
 
     private String login(String email) throws Exception {
+        sql.update("UPDATE users SET verification='VERIFIED' WHERE email_normalized=? AND verification='PENDING'",email);
         var response = postJson("/auth/login", java.util.Map.of("email", email, "password", password))
                 .andExpect(status().isOk()).andReturn().getResponse();
         return json.readTree(response.getContentAsString()).get("accessToken").asText();
@@ -386,5 +390,77 @@ class InfrastructureTest {
         }
         sql.update("UPDATE users SET status='DISABLED' WHERE id=?", accountId("catalog-owner@example.invalid"));
         carCall(read,"/cars/"+id,null,null).andExpect(status().isNotFound());
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    org.springframework.mail.javamail.JavaMailSender mail;
+    private String delivered(String email,String subject) {
+        var messages=org.mockito.ArgumentCaptor.forClass(org.springframework.mail.SimpleMailMessage.class);
+        org.mockito.Mockito.verify(mail,org.mockito.Mockito.timeout(4000).atLeastOnce()).send(messages.capture());
+        return messages.getAllValues().stream().filter(m->subject.equals(m.getSubject())&&email.equals(m.getTo()[0]))
+                .reduce((a,b)->b).orElseThrow().getText();
+    }
+    private String signup(String email)throws Exception{
+        postJson("/auth/register",java.util.Map.of("email",email,"displayName","Security","password",password)).andExpect(status().isCreated());
+        return delivered(email,"Verify your DriveHub email").split(" is ")[1].substring(0,6);
+    }
+    private int verifyCode(String email,String code)throws Exception{
+        return postJson("/auth/verify",java.util.Map.of("email",email,"code",code)).andReturn().getResponse().getStatus();
+    }
+    @Test void codeRaceAndUnverifiedDenial()throws Exception{
+        String email="code@example.invalid",code=signup(email);
+        postJson("/auth/login",java.util.Map.of("email",email,"password",password)).andExpect(status().isForbidden());
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var a=pool.submit(()->verifyCode(email,code));
+            var b=pool.submit(()->verifyCode(email,code));
+            assertThat(java.util.List.of(a.get(),b.get())).containsExactlyInAnyOrder(204,400);
+        }
+        assertThat(verifyCode(email,code)).isEqualTo(400);
+        authorized("/me",login(email)).andExpect(status().isOk());
+    }
+    @Test void attemptsResendAndExpiry()throws Exception{
+        String email="retry@example.invalid",code=signup(email);
+        for(int i=0;i<5;i++)assertThat(verifyCode(email,code.equals("000000")?"111111":"000000")).isEqualTo(400);
+        assertThat(verifyCode(email,code)).isEqualTo(400);
+        sql.update("UPDATE account_challenges SET issued_at=UTC_TIMESTAMP()-INTERVAL 2 MINUTE WHERE email=?",email);
+        org.mockito.Mockito.clearInvocations(mail);
+        postJson("/auth/resend",java.util.Map.of("email",email)).andExpect(status().isNoContent());
+        String next=delivered(email,"Verify your DriveHub email").split(" is ")[1].substring(0,6);
+        assertThat(verifyCode(email,code)).isEqualTo(400);
+        sql.update("UPDATE account_challenges SET expires_at=UTC_TIMESTAMP() WHERE email=?",email);
+        assertThat(verifyCode(email,next)).isEqualTo(400);
+        for(int i=0;i<3;i++)postJson("/auth/resend",java.util.Map.of("email",email)).andExpect(status().isNoContent());
+        postJson("/auth/resend",java.util.Map.of("email",email)).andExpect(status().isTooManyRequests());
+    }
+    private java.util.Map<String,String> resetBody(String email)throws Exception{
+        org.mockito.Mockito.clearInvocations(mail);
+        postJson("/auth/forgot-password",java.util.Map.of("email",email)).andExpect(status().isOk());
+        String token=delivered(email,"Reset your DriveHub password").split("#")[1].substring(0,43);
+        return java.util.Map.of("token",token,"password",password+"X","confirm",password+"X");
+    }
+    @Test void resetRaceAndSessionRevocation()throws Exception{
+        String email="reset@example.invalid";signup(email);
+        String jwt=login(email);
+        var expired=resetBody(email);
+        sql.update("UPDATE account_challenges SET expires_at=UTC_TIMESTAMP() WHERE email=?",email);
+        postJson("/auth/reset-password",expired).andExpect(status().isBadRequest());
+        var body=resetBody(email);
+        java.util.concurrent.Callable<Integer> submit=()->postJson("/auth/reset-password",body).andReturn().getResponse().getStatus();
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var a=pool.submit(submit);var b=pool.submit(submit);
+            assertThat(java.util.List.of(a.get(),b.get())).containsExactlyInAnyOrder(204,400);
+        }
+        authorized("/me",jwt).andExpect(status().isUnauthorized());
+        postJson("/auth/reset-password",body).andExpect(status().isBadRequest());
+        postJson("/auth/login",java.util.Map.of("email",email,"password",password+"X")).andExpect(status().isOk());
+    }
+    @Test void changePreservesRoles()throws Exception{
+        var body=java.util.Map.of("current",password,"password",password+"X","confirm",password+"X");
+        postJson("/me/password",body).andExpect(status().isUnauthorized());
+        String email="change@example.invalid",jwt=vendor(email,true);
+        carCall(org.springframework.http.HttpMethod.POST,"/me/password",jwt,body).andExpect(status().isNoContent());
+        authorized("/me",jwt).andExpect(status().isUnauthorized());
+        postJson("/auth/login",java.util.Map.of("email",email,"password",password+"X")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.vendorApplicationStatus").value("APPROVED"));
     }
 }

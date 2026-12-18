@@ -1,3 +1,4 @@
+import { DemoNotice,useCheckout } from '@/features/payment/Status'
 import { Reviews } from '@/features/community/Community'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -105,6 +106,7 @@ const formatter=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'s
 export function Schedule({vendor=false}:{vendor?:boolean}){
   const {id}=useParams()
   const {user,token}=useAuth()
+  const checkout=useCheckout()
   const item=useItem(vendor)
   const navigate=useNavigate()
   const cache=useQueryClient()
@@ -164,7 +166,8 @@ export function Schedule({vendor=false}:{vendor?:boolean}){
         <h2 className="text-lg font-semibold">Appointment summary</h2>
         <p className="break-words">{choice.label} · {choice.location} · {formatter.formatRange(new Date(choice.startsAt),new Date(choice.endsAt))} IST</p>
         <strong>Total {money(choice.priceMinor/100)}</strong>
-        {user?.roles.includes('CUSTOMER')?<Button className={action} disabled={reserve.isPending} onClick={()=>reserve.mutate(choice.id)}>Reserve appointment</Button>:
+        <DemoNotice/>
+        {user?.roles.includes('CUSTOMER')?<Button className={action} disabled={!checkout.data?.available||!!checkout.error||reserve.isPending} onClick={()=>reserve.mutate(choice.id)}>Reserve appointment</Button>:
           !user?<Link className={link} to="/login">Sign in to reserve</Link>:<p>Use a customer account to reserve.</p>}
       </aside>}
     </div>

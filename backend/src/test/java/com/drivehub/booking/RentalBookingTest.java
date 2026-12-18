@@ -63,7 +63,7 @@ class RentalBookingTest {
 
     Actor actor(String role) {
         String email=UUID.randomUUID()+"@example.invalid";
-        sql.update("INSERT INTO users(email_normalized,display_name,password_hash,status,created_at,updated_at) VALUES (?,'Fixture','unused','ACTIVE',UTC_TIMESTAMP(),UTC_TIMESTAMP())",email);
+        sql.update("INSERT INTO users(verification,email_normalized,display_name,password_hash,status,created_at,updated_at) VALUES ('VERIFIED',?,'Fixture','unused','ACTIVE',UTC_TIMESTAMP(),UTC_TIMESTAMP())",email);
         long id=sql.queryForObject("SELECT id FROM users WHERE email_normalized=?",Long.class,email);
         sql.update("INSERT INTO user_roles VALUES (?,?)",id,role);
         Instant now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);

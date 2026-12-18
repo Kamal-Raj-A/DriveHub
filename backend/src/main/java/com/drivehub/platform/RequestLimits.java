@@ -48,6 +48,9 @@ public class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
     }
     // Use the same normalization as account lookup. Never store email addresses in Redis keys.
     public void checkLogin(String email, HttpServletResponse response) {
+        checkAccount("login",email,response,config.getProperty("drivehub.limits.login",Integer.class,20));
+    }
+    public void checkAccount(String action,String email,HttpServletResponse response,int maximum){
         String digest;
         try {
             byte[] bytes = email.strip().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
@@ -55,15 +58,16 @@ public class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
-        long wait = retry("login:account:" + digest, config.getProperty("drivehub.limits.login", Integer.class, 20));
+        long wait = retry(action+":account:"+digest, maximum);
         if (wait > 0) {
             response.setHeader("Retry-After", Long.toString(wait));
-            throw new IdentityFailure(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many login attempts. Retry shortly.");
+            throw new IdentityFailure(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many attempts. Retry shortly.");
         }
     }
     @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler) throws Exception {
         String path=String.valueOf(req.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
         String group=switch(path){
+            case "/api/v1/auth/verify","/api/v1/auth/resend","/api/v1/auth/forgot-password","/api/v1/auth/reset-password","/api/v1/me/password" -> "security";
             case "/api/v1/auth/login" -> "login";
             case "/api/v1/auth/register","/api/v1/auth/register/vendor" -> "register";
             case "/api/v1/me/bookings/rentals","/api/v1/me/bookings/services" -> "booking";
@@ -73,7 +77,7 @@ public class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
         };
         if(group==null)return true;
         var auth=SecurityContextHolder.getContext().getAuthentication();
-        boolean anonymousRoute = group.equals("login") || group.equals("register");
+        boolean anonymousRoute = group.equals("security") || group.equals("login") || group.equals("register");
         String subject=!anonymousRoute && auth!=null && auth.getPrincipal() instanceof CurrentUser user?"user:"+user.id():"ip:"+req.getRemoteAddr();
         int limit=config.getProperty("drivehub.limits."+group,Integer.class,switch(group){
             case "login" -> 20; case "register" -> 15; case "catalog" -> 180; default -> 30;

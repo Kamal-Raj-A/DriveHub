@@ -2,7 +2,7 @@ package com.drivehub.identity;
 
 import static com.drivehub.identity.IdentityDtos.*;
 import static org.springframework.http.HttpStatus.*;
-import java.nio.charset.StandardCharsets;
+
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly=true)
 public class IdentityService {
+    private final Recovery recovery;
     private final Accounts accounts;
     private final Applications applications;
     private final PasswordEncoder passwords;
@@ -26,9 +27,9 @@ public class IdentityService {
     private final org.springframework.jdbc.core.JdbcTemplate notices;
     private final String dummyHash;
 
-    IdentityService(Accounts accounts, Applications applications, PasswordEncoder passwords,
+    IdentityService(Recovery recovery, Accounts accounts, Applications applications, PasswordEncoder passwords,
                     JwtEncoder encoder, IdentityMapper mapper, Tokens tokens, org.springframework.jdbc.core.JdbcTemplate notices) {
-        this.notices=notices;
+        this.recovery=recovery; this.notices=notices;
         this.accounts = accounts;
         this.applications = applications;
         this.passwords = passwords;
@@ -46,16 +47,16 @@ public class IdentityService {
     }
 
     private Account create(Registration input, Role role) {
-        if (input.password().getBytes(StandardCharsets.UTF_8).length > 72 || input.password().contains("\0"))
-            throw new IdentityFailure(BAD_REQUEST,"VALIDATION_ERROR","Password must fit within 72 UTF-8 bytes and exclude null characters.");
+        Recovery.policy(input.password());
         Account user = new Account();
         user.email = normalize(input.email());
         user.displayName = input.displayName().strip();
         user.passwordHash = passwords.encode(input.password());
         user.roles.add(role);
+        user.verification="PENDING";
         user.status = "ACTIVE";
         user.createdAt = user.updatedAt = Instant.now();
-        try { return accounts.saveAndFlush(user); }
+        try { accounts.saveAndFlush(user); recovery.issue(user.email,true); return user; }
         catch (DataIntegrityViolationException ex) {
             throw new IdentityFailure(CONFLICT,"EMAIL_UNAVAILABLE","This email is unavailable for registration.");
         }
@@ -73,24 +74,25 @@ public class IdentityService {
 
     public Session login(Login input) {
         Account user = accounts.findByEmail(normalize(input.email())).orElse(null);
-        boolean valid = input.password().getBytes(StandardCharsets.UTF_8).length <= 72
-                && !input.password().contains("\0")
+        boolean valid = Recovery.fits(input.password())
                 && passwords.matches(input.password(), user == null ? dummyHash : user.passwordHash);
         if (!valid || user == null || !"ACTIVE".equals(user.status))
             throw new IdentityFailure(UNAUTHORIZED,"UNAUTHENTICATED","Invalid email or password.");
+        if("PENDING".equals(user.verification)) throw new IdentityFailure(org.springframework.http.HttpStatus.FORBIDDEN,"VERIFY_EMAIL","Verify your email before signing in.");
         var current = principal(user);
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         Instant end = now.plusSeconds(tokens.lifetime);
         var claims = JwtClaimsSet.builder().issuer(Tokens.ISSUER).audience(List.of(Tokens.AUDIENCE))
                 .subject(user.id.toString()).issuedAt(now).expiresAt(end)
-                .claim("roles", current.roles().stream().map(Enum::name).sorted().toList()).build();
+                .claim("sv",user.securityVersion).claim("roles", current.roles().stream().map(Enum::name).sorted().toList()).build();
         String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
         return new Session(token, end, mapper.profile(current));
     }
 
-    public CurrentUser current(long id) {
+    public CurrentUser current(long id, Number version) {
         Account user = accounts.findWithRolesById(id).orElseThrow(() -> new BadCredentialsException("Account unavailable"));
         if (!"ACTIVE".equals(user.status)) throw new DisabledException("Account disabled");
+        if("PENDING".equals(user.verification)||user.securityVersion!=(version==null?0:version.longValue())) throw new BadCredentialsException("Session expired");
         return principal(user);
     }
 
