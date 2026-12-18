@@ -52,6 +52,17 @@ services:
       REDIS_HOST: redis
       REDIS_PASSWORD: ${REDIS_PASSWORD:?required}
       JWT_SIGNING_SECRET: ${JWT_SIGNING_SECRET:?required}
+      SMTP_HOST: "${SMTP_HOST:-127.0.0.1}"
+      SMTP_PORT: "${SMTP_PORT:-1025}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_AUTH: "${SMTP_AUTH:-false}"
+      SMTP_TLS: "${SMTP_TLS:-false}"
+      MAIL_FROM: "${MAIL_FROM:-noreply@drivehub.invalid}"
+      FRONTEND_URL: "${FRONTEND_URL:-http://127.0.0.1:${WEB_PORT:-8090}}"
+      OTP_MINUTES: "${OTP_MINUTES:-10}"
+      RESET_MINUTES: "${RESET_MINUTES:-15}"
+      SUPPORT_EMAIL: "${SUPPORT_EMAIL:-kamalraj3106@gmail.com}"
       RAZORPAY_ENABLED: ${RAZORPAY_ENABLED:-false}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}

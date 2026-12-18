@@ -82,3 +82,7 @@ git ls-remote origin
 ```
 
 Use [the demo guide](DEMO_GUIDE.md) for application steps and [the deployment guide](DEPLOYMENT.md) for the isolated stack. Test evidence changes over time. Repeat the dependency queries before any hosted release.
+
+## Subsequent verification
+
+The [Phase 10A.2 local report](PHASE10A2_TEST_REPORT.md) covers the 61-test suite, inventory contention, signed event replay and browser review. This report retains the evidence from its original milestone.

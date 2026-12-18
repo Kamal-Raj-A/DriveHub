@@ -27,7 +27,7 @@ export function CancelPaid({id,total}:{id:string;total:number}){
  <form className="mt-3 grid gap-3" onSubmit={e=>{e.preventDefault();if(confirm('Cancel this booking and release its reservation?'))cancel.mutate(String(new FormData(e.currentTarget).get('reason')) )}}>
  <label>Reason for cancellation<textarea name="reason" className={field} required maxLength={500}/></label>
  <p>Full simulated refund · {money(total/100)}. Cancellation releases the reservation immediately. Refund approval is separate.</p>
- <Button disabled={cancel.isPending}>Submit refund request</Button>{cancel.error&&<ErrorText error={cancel.error}/>}</form></details>
+ <Button type="submit" disabled={cancel.isPending}>Submit refund request</Button>{cancel.error&&<ErrorText error={cancel.error}/>}</form></details>
 }
 type Item={id:string;bookingId:string;payment:string;amountMinor:number;stage:string;reason:string;decision:string;at:string}
 function Decide({item}:{item:Item}){

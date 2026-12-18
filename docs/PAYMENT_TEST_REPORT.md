@@ -72,3 +72,13 @@ The existing developer database upgraded from V2 to V4 with successful history e
 ## Release follow-up
 
 This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.
+
+## Phase 10A.2 additions
+
+The earlier review environment intentionally disabled Razorpay. The unavailable message for reservation 26 did not establish a failed charge. The isolated replacement loads only the four backend Test Mode settings from the approved payment configuration. The public availability endpoint returned true. A setting check cannot authenticate a key against the provider.
+
+Only an enabled configuration with a test-prefixed alphanumeric key ID and both secrets permits provider operations. Use the [manual checkout procedure](../README.md#make-a-razorpay-test-mode-payment) separately for a rental, a catalog service and an accepted quotation. Where available use the [test UPI identities](https://razorpay.com/docs/payments/payments/test-upi-details/) success@razorpay or failure@razorpay. Otherwise use [test cards](https://razorpay.com/docs/payments/payments/test-card-details/) or mock netbanking. Never use actual payment credentials. Inspect the resulting server status after dismissal or failure and retry only within an active hold.
+
+[Apache PDFBox](https://pdfbox.apache.org/download.html) renders a marked test document with a stable DH-T identifier derived from the applied payment. It is not a tax invoice. Use the customer’s booking or payment history to download it. Eligible paid cancellation creates a full simulated REQUESTED case. Admin records a reason and either REJECTED or APPROVED. Only a later REFUNDED confirmation affects net revenue. Keep manual reconciliation for exceptional provider evidence. Never process the same case through both paths.
+
+[Local verification](PHASE10A2_TEST_REPORT.md) used gateway doubles and synthetic history. No Razorpay order was sent during this review.

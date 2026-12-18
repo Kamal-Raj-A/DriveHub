@@ -39,6 +39,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
   }
   return <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-white p-6 shadow-sm sm:p-9">
     <h1 className="mb-5 text-3xl font-semibold tracking-tight">{mode === 'login' ? 'Sign in' : mode === 'vendor' ? 'Register your business' : 'Create a customer account'}</h1>
+    {mode === 'login' && auth.passwordUpdated&&<p className="mb-4 text-emerald-800" role="status">Password updated. Sign in with your new password.</p>}
     <form onSubmit={send} className="grid gap-4">
       {register && <label>Display name<input name="displayName" autoComplete="name" className={fieldStyle} maxLength={120} required /></label>}
       {mode === 'vendor' && <><label>Business name<input name="businessName" autoComplete="organization" className={fieldStyle} maxLength={160} required /></label>

@@ -46,3 +46,12 @@ Use the [database design](DATABASE_DESIGN.md) for the enforcing constraints and 
 ## Acceptance status
 
 The [release evidence](FINAL_TEST_REPORT.md) distinguishes verified workflows from pending items. Dedicated administrator user management and completed-booking earnings exports remain future work. Dashboard totals use the documented creation-date cohort and applied payments.
+
+## Phase 10A.2 acceptance criteria
+
+- New customers, vendor applicants and authorized new administrators must verify email before login. Password recovery and changes must revoke previous sessions while preserving approval and role restrictions.
+- All roles can reach support and account security. The customer sees the Test Mode restriction and checkout availability before creating a hold.
+- Workshop requests remain free of inventory claims until acceptance. Only the workshop can price its offer. Acceptance must withstand revisions, expiry and contention with standard appointments.
+- The paying customer can download a clearly marked test receipt. Eligible paid cancellations release inventory and enter audited, simulated full-refund review. Approval and completion are separate. Only completion changes net revenue.
+
+See [verification evidence](PHASE10A2_TEST_REPORT.md).

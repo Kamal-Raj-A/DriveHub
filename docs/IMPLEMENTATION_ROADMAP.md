@@ -30,3 +30,7 @@ Phase 10A is published. The [cloud deployment guide](CLOUD_DEPLOYMENT.md) covers
 | Money captured during local failure | Persist the checkout intent before the remote call. Reconcile ambiguous orders by receipt. Retain verified deferred events. Surface unapplied captures and refunds to admins. |
 
 For a demonstration, compare competing requests with the winning inventory rows. Replay a signed event and inspect the single financial effect. Then show how a late payment enters reconciliation. See the [demo guide](DEMO_GUIDE.md).
+
+### Phase 10A.2 · Customer experience
+
+Extend account security and support, connect custom quotations to existing service inventory, and provide Test Mode receipts and simulated refund tracking. [Local regression and review](PHASE10A2_TEST_REPORT.md) precede publication approval, remote CI and a separate Phase 10B deployment decision.

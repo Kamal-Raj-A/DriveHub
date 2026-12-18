@@ -1,10 +1,10 @@
 # DriveHub on a Linux VM
 
-This is a plan for a future approved host. No cloud provider has been selected. Use [compose.deploy.yml](../compose.deploy.yml) on a single private VM. The same configuration works with local persistent disks across providers. Keep the development Compose project separate. See [Phase 10A evidence](PHASE10A_REPORT.md).
+This is a plan for a future approved host. Azure for Students is the preferred candidate. Deployment remains unapproved. Use [compose.deploy.yml](../compose.deploy.yml) on a single private VM. The same configuration works with local persistent disks across providers. Keep the development Compose project separate. See [Phase 10A evidence](PHASE10A_REPORT.md).
 
 ## Provider and capacity checks
 
-[Student Pack](https://education.github.com/pack) benefits have been obtained. Azure for Students is the preferred candidate. Verify the actual subscription, quota, remaining credit, expiry and spending limit before any deployment. Keep the local demo if verification fails or activation requires a paid plan. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire.
+[Student Pack](https://education.github.com/pack) benefits have been obtained. The owner reports an activated Azure for Students subscription with USD 100 credit and USD 10 monthly alerts. No resources have been provisioned. Verify the actual subscription, quota, remaining credit, expiry and spending limit before any deployment. Keep the local demo if verification fails or activation requires a paid plan. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire.
 
 | Light demo estimate | vCPU | RAM | Persistent SSD |
 | --- | ---: | ---: | ---: |
@@ -59,7 +59,7 @@ git switch --detach bd253ccad5281408c09d133a6a9be8fe61d7a797
 docker volume ls --filter label=com.docker.compose.project=drivehub-staging
 ```
 
-Stop if the project or volumes already exist. Use a persistent host disk and fresh credentials. Never copy the owner's development .env, accounts, database or Docker volumes. The initial MySQL startup creates drivehub and its application user. Flyway applies V1–V6. Verify zero users before registering the operator.
+Stop if the project or volumes already exist. Use a persistent host disk and fresh credentials. Never copy the owner's development .env, accounts, database or Docker volumes. The initial MySQL startup creates drivehub and its application user. Flyway applies V1–V9. Verify zero users before registering the operator.
 
 ## Private startup
 
@@ -81,7 +81,7 @@ file="$HOME/.config/drivehub/staging.env"
 )
 ```
 
-The file supplies MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD, REDIS_PASSWORD and a Base64 JWT_SIGNING_SECRET. Keep it mode 0600 and back it up separately. WEB_PORT controls loopback only. Compose selects the production profile, disables development admin and Swagger, and supplies internal service addresses. Leave RAZORPAY_ENABLED=false and the three payment values unset for first boot. Never put secrets in VITE_ variables.
+Before first registration configure [mail delivery](#email-and-test-checkout) separately. The file supplies MYSQL_ROOT_PASSWORD, MYSQL_PASSWORD, REDIS_PASSWORD and a Base64 JWT_SIGNING_SECRET. Keep it mode 0600 and back it up separately. WEB_PORT controls loopback only. Compose selects the production profile, disables development admin and Swagger, and supplies internal service addresses. Leave RAZORPAY_ENABLED=false and the three payment values unset for first boot. Never put secrets in VITE_ variables.
 
 For all subsequent commands start in the repo and define the function below. Never print expanded Compose configuration. A clean environment prevents exported development values overriding the private file.
 
@@ -103,11 +103,11 @@ curl -sSo /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/swagger-ui/index.h
 curl -sSo /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/api/v1/admin/dashboard
 ```
 
-Expect x86_64 or aarch64, four healthy services, UP, 404, 404 and 401. Require a fresh V6 database. Only Nginx should publish a port, bound to 127.0.0.1. MySQL and Redis share an internal network with the API. The API can make outbound calls. The release profile disables Swagger and development bootstrap. The JVM, web server and cache run unprivileged. MySQL initializes storage before switching to its service user. Containers use no-new-privileges, health checks, restart unless stopped and three rotating 10 MB logs each. Health alone does not restart an unhealthy process. Alert on sustained failures. Stop with `dc down` and retain both volumes. Changing an environment password does not rotate initialized database users.
+Expect x86_64 or aarch64, four healthy services, UP, 404, 404 and 401. Require a fresh V9 database. Only Nginx should publish a port, bound to 127.0.0.1. MySQL and Redis share an internal network with the API. The API can make outbound calls. The release profile disables Swagger and development bootstrap. The JVM, web server and cache run unprivileged. MySQL initializes storage before switching to its service user. Containers use no-new-privileges, health checks, restart unless stopped and three rotating 10 MB logs each. Health alone does not restart an unhealthy process. Alert on sustained failures. Stop with `dc down` and retain both volumes. Changing an environment password does not rotate initialized database users.
 
 ## First administrator
 
-1. Keep ingress closed. From the operator workstation run `ssh -N -L 18090:127.0.0.1:8090 operator@approved-host`. Visit `http://127.0.0.1:18090` and register a dedicated customer through the UI. Use unique demo identities and passwords. Verify the operator and registered address out of band. Do not use vendor registration.
+1. Keep ingress closed. From the operator workstation run `ssh -N -L 18090:127.0.0.1:8090 operator@approved-host`. Visit `http://127.0.0.1:18090` and register a dedicated customer through the UI. Use unique demo identities and passwords. Complete email verification through the approved mail channel and verify the operator and registered address out of band. Do not use vendor registration.
 2. Run `dc exec -e MYSQL_HISTFILE=/dev/null mysql mysql -u drivehub -p drivehub` and enter the private application database password at its prompt. Confirm the intended ID and normalized email privately. A single authorized operator should perform this maintenance. Replace both placeholders before running the grant.
 
 ```sql
@@ -121,7 +121,7 @@ SELECT u.id, 'ADMIN' FROM users u
 JOIN user_roles r ON r.user_id=u.id AND r.role='CUSTOMER'
 LEFT JOIN user_roles existing ON existing.role='ADMIN'
 WHERE u.id=@operator_id AND u.email_normalized=@operator_email
-  AND u.status='ACTIVE' AND existing.user_id IS NULL
+  AND u.status='ACTIVE' AND u.verification='VERIFIED' AND existing.user_id IS NULL
   AND IS_USED_LOCK('drivehub.first-admin')=CONNECTION_ID();
 SELECT ROW_COUNT();
 SELECT user_id FROM user_roles WHERE role='ADMIN';
@@ -233,4 +233,14 @@ gpg --decrypt "$out" | dc exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec
 dc exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u drivehub drivehub -e "SELECT version,success FROM flyway_schema_history ORDER BY installed_rank; SELECT COUNT(*) FROM bookings;"'
 ```
 
-Verify V1–V6, user and payment counts, inventory ownership, claims and open cases before starting the matching API. Rebuild Redis from empty storage. Reconcile any later provider activity before cutover. A single VM has no automatic failover. Rehearse recovery before public use.
+Verify V1–V9, user and payment counts, inventory ownership, claims and open cases before starting the matching API. Rebuild Redis from empty storage. Reconcile any later provider activity before cutover. A single VM has no automatic failover. Rehearse recovery before public use.
+
+## Email and test checkout
+
+Mailpit is for closed development. Never publish it. A hosted account flow needs an approved mail channel before signup. The four-container deployment has no SMTP server. Its loopback defaults cannot deliver mail. Keep delivery local during this review.
+
+For a future approved host set FRONTEND_URL to the exact HTTPS browser origin without a trailing slash. Supply SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_AUTH=true, SMTP_TLS=true (required STARTTLS), MAIL_FROM and SUPPORT_EMAIL privately to Compose. Use a verified sender. OTP_MINUTES and RESET_MINUTES default to 10 and 15. Validate delivery, expiry, retries and abuse controls before opening registration. Only public contact values belong in the Vite build environment (VITE_DEVELOPER, VITE_SUPPORT_EMAIL, VITE_SUPPORT_PHONE, VITE_LINKEDIN, VITE_GITHUB).
+
+First check whether the institution offers approved application SMTP submission within quota at no cost. Otherwise assess [Azure Communication Services SMTP](https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/send-email-smtp/smtp-authentication), including domain and sender setup, least-privilege Entra credentials, TLS, quotas and current charges. Verify student subscription eligibility and costs before enabling anything. Student Pack membership alone guarantees no delivery allowance.
+
+Keep a separate set of Test Mode secrets on the host. Validate GET /api/v1/checkout through Nginx. For a later authorized test configure payment.captured and payment.failed at `https://<demo-domain>/api/v1/webhooks/razorpay`. Preserve raw bytes, signature and event ID. Verify dashboard delivery, a replay with one financial effect and late-payment reconciliation before opening access. See [provider rehearsal](DEPLOYMENT.md).

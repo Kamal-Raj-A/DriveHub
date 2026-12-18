@@ -2,7 +2,9 @@
 
 DriveHub connects customers with independent rental fleets and service workshops. Its Java and React application uses MySQL transactions to prevent double-booking and verifies Razorpay captures on the server before confirming a reservation.
 
-**Published baseline** · [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests, frontend lint, type checking and the production build. The [local candidate](docs/PROGRESS.md#runtime-verification--18-december-2026) passed 52 backend tests, frontend checks and an isolated AMD64 deployment test. See the [runtime security assessment](docs/SECURITY.md#current-dependency-assessment) for remaining risks. The application runs locally with Razorpay Test Mode. Public deployment and provider-delivered webhook verification remain pending.
+**Local Phase 10A.2** · [61 backend tests and browser verification](docs/PHASE10A2_TEST_REPORT.md) on top of the published 52-test baseline at add25b8. The [earlier workflow](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) covered 48 tests. New code awaits publication approval and remote CI. Review the [security assessment](docs/SECURITY.md) before hosting. Public deployment and provider-delivered webhook verification remain pending.
+
+New accounts use [email verification and password recovery](docs/AUTHENTICATION_RECOVERY.md). Explore Services → OTHER opens [workshop quotations](docs/CUSTOM_SERVICE_REQUESTS.md). Payment history provides PDF test receipts and simulated refund tracking. About and Contact provide demo guidance and support.
 
 ![DriveHub home with car search and live service listings](docs/screenshots/landing.png)
 
@@ -114,10 +116,10 @@ The [booking test report](docs/BOOKING_TEST_REPORT.md) includes the reproducible
 ## Make a Razorpay Test Mode payment
 
 1. Keep the existing root `.env`. The backend reads `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID` (prefix `rzp_test_`), `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` at startup. The latter two values stay on the server. Restart the backend after configuration changes. From the root, `git check-ignore -v .env` should name the ignore rule and `git ls-files -- .env` should produce no entries.
-2. Start MySQL, Redis, the Java API and Vite using **Local development** below. In the Razorpay Test Mode dashboard, use automatic payment capture for this demonstration. Publish a car through the vendor and admin flows above.
+2. Start MySQL, Redis, Mailpit, the Java API and Vite using **Local development** below. In the Razorpay Test Mode dashboard, use automatic payment capture for this demonstration. Publish a car through the vendor and admin flows above.
 3. Sign in as a customer, reserve a future rental and open **My Bookings → reservation → Pay Now** before the countdown expires. Verify the amount and Test Mode indicator in Razorpay Checkout.
 4. In hosted Checkout select **Netbanking**, choose a listed bank and select **Success** on Razorpay's mock bank page. Return to DriveHub. The backend verifies the signed callback and fetches the payment from Razorpay. **CONFIRMED** appears only when the captured amount, order, currency, inventory and deadline match. If capture is still pending, keep the booking open or return from My Bookings. [Razorpay Standard Checkout and test payment methods](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/)
-5. Open **Payment history** to see the capture applied to the reservation. To exercise refund review, cancel a confirmed future booking before pickup and open **Payments and reviews** as an admin. Check the provider dashboard before issuing a manual test refund and record the reference and outcome.
+5. Open **Payment history** to see the capture applied to the reservation. To exercise refund review, cancel a confirmed future booking before pickup and open **Payments and reviews** as an admin. Use **Simulated refunds** to approve or reject with a reason. Record completion separately. No funds move.
 
 ### Configure external delivery when an HTTPS deployment is available
 
@@ -128,8 +130,8 @@ The [booking test report](docs/BOOKING_TEST_REPORT.md) includes the reproducible
 
 ## Sign in and test the three roles
 
-- Open [customer registration](http://127.0.0.1:5173/register) to create a CUSTOMER. Registration signs you in through the ordinary login API. Open [sign in](http://127.0.0.1:5173/login) after signing out or reloading the page.
-- Open [vendor registration](http://127.0.0.1:5173/register/vendor) in another browser session. The business application starts PENDING. An admin can review it under Pending vendor applications. After approval choose **Check approval** on the applicant's screen, or sign in again. The vendor retains customer access.
+- Open [customer registration](http://127.0.0.1:5173/register) to create a CUSTOMER. Enter the latest code from [local Mailpit](http://127.0.0.1:8025/) and sign in. Open [sign in](http://127.0.0.1:5173/login) after signing out or reloading the page.
+- Open [vendor registration](http://127.0.0.1:5173/register/vendor) in another browser session. Verify the email, then sign in. The business application starts PENDING. An admin can review it under Pending vendor applications. After approval choose **Check approval** on the applicant's screen, or sign in again. The vendor retains customer access.
 - To initialize an administrator locally, stop the running API and use the development profile with the operator settings below. Keep these credentials private. Repeating bootstrap for the same admin email preserves its password. A collision with an ordinary account fails startup.
 
 From the workspace root, in a PowerShell session with JDK 21:
@@ -142,7 +144,7 @@ Set-Location backend
 .\mvnw.cmd spring-boot:run '-Dspring-boot.run.profiles=dev'
 ```
 
-Sign in with that email and password. After initialization, stop the API and clear the three process variables with `Remove-Item Env:DEV_ADMIN_ENABLED,Env:DEV_ADMIN_EMAIL,Env:DEV_ADMIN_PASSWORD` before starting it normally. Bootstrap is disabled by default.
+For a new administrator, select **Verify email**, enter the address and use the latest Mailpit code before signing in. After initialization, stop the API and clear the three process variables with `Remove-Item Env:DEV_ADMIN_ENABLED,Env:DEV_ADMIN_EMAIL,Env:DEV_ADMIN_PASSWORD` before starting it normally. Bootstrap is disabled by default.
 
 ### Signing key and sessions
 
@@ -158,7 +160,7 @@ if ($config -match '(?m)^JWT_SIGNING_SECRET=\r?$') {
 }
 ```
 
-Passwords require at least 12 characters and at most 72 UTF-8 bytes. BCrypt uses cost 12. HS256 access tokens expire after 900 seconds by default. `JWT_TTL_SECONDS` accepts 1–3600 seconds. The browser keeps the token in memory and clears the private query cache on sign-out. Reload, logout and expiry require a fresh login. A token copied before logout stays valid until its expiry unless current account restrictions prevent access. Each protected request checks current roles and vendor approval in MySQL.
+Passwords require at least 15 Unicode characters and at most 72 UTF-8 bytes. BCrypt uses cost 12. HS256 access tokens expire after 900 seconds by default. `JWT_TTL_SECONDS` accepts 1–3600 seconds. The browser keeps the token in memory and clears the private query cache on sign-out. Reload, logout and expiry require a fresh login. A token copied before logout stays valid until its expiry unless a password change, reset or account restriction revokes access. Each protected request checks current roles and vendor approval in MySQL.
 
 ## Docker deployment
 

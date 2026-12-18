@@ -63,3 +63,7 @@ This is a contention and database-integrity test using a single application proc
 ## Release follow-up
 
 This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.
+
+## Subsequent verification
+
+The [Phase 10A.2 local report](PHASE10A2_TEST_REPORT.md) covers the 61-test suite, inventory contention, signed event replay and browser review. This report retains the evidence from its original milestone.

@@ -104,7 +104,7 @@ function ReviewQueue() {
     <label>Case status<select className={field} value={state} onChange={e=>{setState(e.target.value);setPage(0)}}><option>OPEN</option><option>RESOLVED</option></select></label>
     {list.isPending && <p>Loading cases…</p>}{list.error && <ErrorText error={list.error}/>}
     {action.error && <ErrorText error={action.error}/>}
-    {list.data?.length===0 && <p className={panel}>No cases in this queue.</p>}
+    {list.data?.filter(c=>c.reason!=='PAID_CANCELLATION').length===0 && <p className={panel}>No cases in this queue.</p>}
     {list.data?.filter(c=>c.reason!=='PAID_CANCELLATION').map(c=><div key={c.id} className={panel+' grid gap-2'}><strong>Case #{c.id} · {c.reason.replaceAll('_',' ')}</strong>
       <p className="break-all">{[c.bookingId && 'Booking #'+c.bookingId,c.providerOrderId,c.providerPaymentId,c.eventId].filter(Boolean).join(' · ')}</p>
       {c.state==='OPEN'?<><Button className="w-fit" disabled={action.isPending} onClick={()=>action.mutate({id:c.id})}>Retry reconciliation</Button>

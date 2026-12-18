@@ -1,5 +1,5 @@
 import { useState,useEffect,type FormEvent } from 'react'
-import { Link,useLocation } from 'react-router'
+import { Link,useLocation,useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { request } from './api'
 import { useAuth } from './context'
@@ -30,8 +30,9 @@ export function passwordError(form:Record<string,string>){
 }
 
 export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password'|'security'}){
+ const navigate=useNavigate()
  const {state,hash}=useLocation()
- const {token,logout}=useAuth()
+ const {token,finishPasswordUpdate}=useAuth()
  const verify=mode==='verify',forgot=mode==='forgot-password',change=mode==='security'
  const [reset]=useState(()=>hash.slice(1))
  const [email,setEmail]=useState<string>(state?.email??'')
@@ -56,7 +57,8 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
     const issue=passwordError(form)
     if(issue)throw Error(issue)
     await request(change?'/me/password':'/auth/reset-password','POST',change?form:{...form,token:reset},change?token:undefined)
-    logout();setDone('Password updated. Sign in with your new password.')
+    finishPasswordUpdate()
+    if(!change) navigate('/login',{replace:true})
    }
   }catch(err){setError((err as Error).message)}finally{setBusy(false)}
  }
@@ -66,12 +68,35 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
  <h1 className="text-3xl font-bold">{verify?'Verify your email':forgot?'Forgot password?':change?'Change password':'Reset password'}</h1>
  {done?<p role="status">{done}</p>:missing?<p role="alert">Invalid reset link.</p>:<form onSubmit={send} className="grid gap-4">
  {(verify||forgot)&&(!email||forgot)&&<label>Registered email<input className={field} type="email" name="email" autoComplete="email" defaultValue={email} required/></label>}
- {verify&&<>{email&&<p>Code for {email.replace(/^(.).*@/,'$1•••@')} <button type="button" className="text-blue-700" onClick={()=>{setEmail('');setCode('')}}>Change email</button></p>}
- <label>Six-digit code<input className={field+' text-center text-2xl tracking-[0.4em]'} autoFocus={!!email} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} pattern="[0-9]{6}" /></label>
+ {verify&&<>{email&&<p>Code for {email.replace(/^(.).*@/,'$1•••@')} <button type="button" className="text-blue-700" onClick={()=>{setEmail('');setCode('');setWait(0);setError('')}}>Change email</button></p>}
+ <fieldset><legend>Six-digit code</legend>
+ <div className="mt-2 grid grid-cols-6 gap-2">{Array.from({length:6},(_,i)=>
+  <input key={i} aria-label={'Digit '+(i+1)} autoFocus={!!email&&i===0} inputMode="numeric"
+    autoComplete={i===0?'one-time-code':'off'} className="min-w-0 rounded-lg border border-slate-300 py-3 text-center text-xl focus:outline-blue-600"
+    value={code[i]??''} onFocus={e=>e.target.select()}
+    onChange={e=>{
+      const digits=e.target.value.replace(/\D/g,'')
+      const at=Math.min(i,code.length)
+      const next=digits.length>=6?digits.slice(0,6):(code.slice(0,at)+digits+code.slice(at+1)).slice(0,6)
+      setCode(next)
+      if(digits)e.currentTarget.parentElement?.querySelectorAll('input')[Math.min(at+digits.length,5)].focus()
+    }}
+    onPaste={e=>{
+      e.preventDefault()
+      const digits=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6)
+      setCode(digits)
+      e.currentTarget.parentElement?.querySelectorAll('input')[Math.min(digits.length,5)].focus()
+    }}
+    onKeyDown={e=>{
+      if(e.key==='Backspace'&&!code[i]&&i>0){
+        e.preventDefault();setCode(code.slice(0,i-1))
+        e.currentTarget.parentElement?.querySelectorAll('input')[i-1].focus()
+      }
+    }}/>)}</div></fieldset>
  <p className="text-sm text-slate-600">Use the latest email. Codes expire after 10 minutes.</p></>}
  {!verify&&!forgot&&<PasswordFields change={change}/>}
  {error&&<p role="alert" className="text-red-700">{error}</p>}
- <Button disabled={busy||verify&&code.length!==6}>{busy?'Please wait…':verify?'Verify email':forgot?'Send Reset Link':change?'Update Password':'Reset Password'}</Button>
+ <Button type="submit" disabled={busy||verify&&code.length!==6}>{busy?'Please wait…':verify?'Verify email':forgot?'Send Reset Link':change?'Update Password':'Reset Password'}</Button>
  {verify&&<button id="resend" formNoValidate disabled={busy||!!wait} className="text-blue-700 disabled:text-slate-500">{wait?'Resend in '+wait+'s':'Send a new code'}</button>}
  </form>}
  {mode==='reset-password'&&!done&&<Link className="text-blue-700" to="/forgot-password">Request another reset link</Link>}

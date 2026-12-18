@@ -179,3 +179,28 @@ Application errors use `application/problem+json` with a stable code and safe de
 | 503 | `INVENTORY_BUSY` for lock contention, `PAYMENT_RETRY` for transient payment errors, `PAYMENTS_UNAVAILABLE` for disabled checkout |
 
 The development profile exposes generated OpenAPI at `/v3/api-docs` and Swagger UI at `/swagger-ui/index.html`.
+
+## Account security, workshops and aftercare
+
+All paths below use /api/v1. Registration now requires email verification before sign-in. Correct credentials for a PENDING account return 403 VERIFY_EMAIL. No token is issued by registration, verification or recovery.
+
+| Method and path | Caller and contract |
+|---|---|
+| POST /auth/verify | Public, email and six-digit code as strings → 204. Incorrect, expired or exhausted challenges return 400. |
+| POST /auth/resend | Public, email → 204. A cooldown can prevent another delivery. |
+| POST /auth/forgot-password | Public, email → 200 with a uniform message. |
+| POST /auth/reset-password | Public, token, password and confirm → 204. |
+| POST /me/password | Signed in, current, password and confirm → 204. |
+| GET /checkout | Public, returns available as a boolean. No credentials or external connectivity check. |
+| GET /workshops, GET /vendor/request-options | Eligible workshops for the form and the signed-in vendor’s candidate appointments respectively. |
+| POST /me/requests | Customer, reference (UUID), vendorId, make, model, optional year, preferred (ISO local date), description → 201. Reuse the same reference for retries. |
+| GET /{me, vendor, admin}/requests | Choose one role prefix. Optional status, workshop, reference and zero-based page. Scoped request list with quote options. |
+| PUT /vendor/requests/{id}/quote | Owner, version, service, minutes (5–480), labour and parts in integer paise, slots (1–6 IDs), expires (instant) → 204. Server total is INR 1 to 1,000,000. |
+| POST /{me, vendor}/requests/{id}/decision | version and action. Vendor REVIEW or REJECT (reason required for rejection). Customer CANCEL, DECLINE or ACCEPT with slot. Returns bookingId or null. Stale decisions can return 409. |
+| GET /admin/requests/{ref}/history | Administrator, chronological request decisions by UUID. |
+| GET /me/bookings/{id}/receipt | Customer owner, applied capture required. Returns a no-store PDF attachment. |
+| POST /me/bookings/{id}/refund | Customer owner, reason (1–500 characters) → 204. Cancels eligible paid booking and opens full simulated refund review. |
+| GET /me/refunds, GET /admin/refunds | Own or platform queue with zero-based page. |
+| GET /admin/refunds/{id}, PUT /admin/refunds/{id} | Read audit events or submit stage and note → 204. APPROVED or REJECTED follows REQUESTED. Only APPROVED permits REFUNDED. |
+
+See [recovery](AUTHENTICATION_RECOVERY.md) and [service requests](CUSTOM_SERVICE_REQUESTS.md). Auth quotas can return 429. Resolve a quote conflict by reading the latest state before retrying.

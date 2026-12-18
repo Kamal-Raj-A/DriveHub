@@ -1,6 +1,6 @@
 # Development progress
 
-[Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests and all frontend checks on the published Spring Boot 4.2 release. See the [Project Implementation Roadmap](IMPLEMENTATION_ROADMAP.md) for the ten milestones and the [requirements](SRS.md) for acceptance criteria. The dated records below describe the environment and results at each milestone.
+The earlier [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests and all frontend checks on the published Spring Boot 4.2 release. See the [Project Implementation Roadmap](IMPLEMENTATION_ROADMAP.md) for the ten milestones and the [requirements](SRS.md) for acceptance criteria. The dated records below describe the environment and results at each milestone.
 
 ## Phase 1 environment verification
 
@@ -173,7 +173,7 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Updated the [provider-independent VM guide](CLOUD_DEPLOYMENT.md). GitHub Actions runs CI only. No public application deployment has started.
 - [x] GitHub Student Developer Pack approval was reported on 14 December 2026.
 - [x] Student Pack benefits obtained. [Azure for Students](CLOUD_DEPLOYMENT.md#azure-for-students-estimate--18-december-2026) is preferred.
-- [ ] Confirm Azure eligibility, subscription verification, quota, spending protection and the operating budget. No paid plan has been selected.
+- [x] Owner confirmed Azure for Students activation, USD 100 credits and USD 10 monthly alerts. Check current quotas and spending protection before deployment. No paid plan has been selected.
 
 #### Local release review · 15 December 2026
 
@@ -182,7 +182,7 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Passed ESLint, TypeScript and the production build. Chrome with intercepted API fixtures checked post-registration login recovery, the upcoming filter, stale quote removal, checkout errors and dashboard widths of 375 and 1280 pixels.
 - [x] Matched the API guide against 68 controller method and path combinations. Validated both Compose configurations without changing services. The six migrations and deployment definitions are unchanged.
 - [x] OSV returned no matches for 133 runtime coordinates. Full and production npm audits reported zero findings. Trivy found no high or critical OS matches on the eight cached Phase 10A AMD64 and ARM64 images.
-- [ ] Candidate CI and a rehearsal on an approved host remain pending. See the local checks below.
+- [x] Baseline published after CI. An approved-host rehearsal remains pending.
 
 #### Runtime verification · 18 December 2026
 
@@ -192,11 +192,12 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] The loopback-only AMD64 Compose test used isolated credentials, networks and volumes. All four containers reported healthy. Checked login, pending vendor denial, approval, customer/vendor/admin access and concurrent rental and service requests through Nginx. Each five-way race produced one hold. An invalid webhook signature returned 401. A signed authorization event and replay returned 204 twice with one inbox record. Repeated both races on the final AMD64 image with fresh dates. Oversized API and webhook requests returned 413. Sign-in and payment verification quotas returned 429.
 - [x] Container recreation preserved six applied migrations, three synthetic users, two bookings, two car days, one slot claim and the inbox row. All roles regained access after restart. Redis returned PONG and retained an expiring test key across a separate restart.
 - [x] The final AMD64 and emulated ARM64 images ran Temurin 21.0.13.1+2 as UID 10001. Both default JVM trust managers validated a captured public Razorpay certificate chain offline and converted Kolkata midnight to the expected UTC instant. The ARM64 health command accepted UP and rejected DOWN on an HTTP 200 loopback fixture. These checks did not exercise provider delivery or a native ARM host.
-- [ ] Review residual findings, authorize publication and verify remote CI. Native ARM64 validation, Azure subscription checks, provider delivery and any public deployment remain separate gates.
-
+- [x] Owner acknowledged ARM64 residual findings for source publication. Published add25b8 with 52 passing backend tests and frontend checks. AMD64 remains the intended deployment target.
 
 ## Phase 10A.2 · Local enhancements
 
-- [ ] Account security and Mailpit in progress. Support, checkout, quotations, receipts, refunds, integration tests and local review pending.
-- [x] V7, recovery, OTP, session revocation, support and checkout availability. Infrastructure suite 15/15 and V6 upgrade passed. Clean npm install, typecheck and audit passed. Full regression and browser checks pending.
-- [x] V8–V9, quotes, receipts and simulated refunds. Maven verification 61/61, UI lint, typecheck and production build passed. Isolated demo upgraded from V6. Manual browser sign-off and deployment remain pending.
+- [x] A–D · 500adb0 added V7, OTP, password recovery, JWT revocation, Mailpit, support and Test Mode configuration feedback.
+- [x] E–F · 7e1b51a added V8–V9, workshop quotation acceptance, test PDF receipts and simulated refunds.
+- [x] G · 61/61 backend tests including the three contention experiments. Clean frontend installation, lint, TypeScript, build and dependency checks passed. V6 demo data upgraded in an isolated copy.
+- [x] H · Corrected form submit buttons, digit entry, mobile wrapping and sign-in confirmation. Verified all three roles with Chrome, Mailpit capture, test receipt download, cancellation and simulated completion. Five isolated services healthy. See the [verification record](PHASE10A2_TEST_REPORT.md).
+- [ ] Owner review, manual Test Mode checkout, publication approval and branch CI. Refresh release image scans before hosting. External email delivery, HTTPS webhook proof and Phase 10B require separate approval.

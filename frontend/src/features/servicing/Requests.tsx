@@ -35,7 +35,7 @@ export function CustomForm(){
  <label>Year (optional)<input type="number" name="year" min="1900" max={new Date().getFullYear()+1} className={field}/></label>
  <label>Preferred date<input name="preferred" type="date" required className={field} min={today}/></label>
  <label className="sm:col-span-2">What needs attention?<textarea name="description" required minLength={10} maxLength={1500} className={field} rows={4} placeholder="My AC stops cooling after 15 minutes. Please check for leaks."/></label>
- {submit.error&&<ErrorText error={submit.error}/>}<Button disabled={submit.isPending}>{submit.isPending?'Sending…':'Request a quote'}</Button></form>}
+ {submit.error&&<ErrorText error={submit.error}/>}<Button type="submit" disabled={submit.isPending}>{submit.isPending?'Sending…':'Request a quote'}</Button></form>}
  </section>
 }
 export function Requests({area}:{area:Area}){
@@ -70,7 +70,7 @@ function RequestCard({area,q}:{area:Area;q:Entry}){
  const act=(action:string)=>{if(window.confirm('Confirm '+action.toLowerCase()+' for this request?'))update.mutate({action})}
  return <article className={panel+' grid min-w-0 gap-3 break-words'}>
  <span className="text-xs font-bold uppercase tracking-wide text-blue-700">{q.status.replace('_',' ')} · {q.workshop}, {q.city}</span>
- <h2 className="text-xl font-bold">{q.vehicle} · {q.preferred}</h2>
+ <h2 className="text-xl font-bold">{q.vehicle} <span className="inline-block text-base font-normal">{q.preferred}</span></h2>
  <small className="break-all">Request {q.reference} · v{q.version}</small><p>{q.description}</p>
  {q.reason&&<p>{q.reason}</p>}
  {q.service&&<div className="grid gap-2 rounded-xl bg-slate-50 p-4"><b>{q.service} · {q.minutes} min</b>
@@ -104,6 +104,6 @@ function OfferForm({send}:{send:(body:object)=>void}){
  <label>Expiry (IST)<input type="datetime-local" name="expires" required className={field}/></label>
  <p>Choose 1–6 open workshop appointments. Publish additional times in My Services.</p>
  <div className="grid max-h-52 gap-2 overflow-auto">{slots.data?.filter(o=>o.minutes>=minutes).map(o=><label key={o.id}><input type="checkbox" name="slots" value={o.id}/> {slotText(o)}</label>)}</div>
- {slots.error&&<ErrorText error={slots.error}/>}<Button>Send quotation</Button>
+ {slots.error&&<ErrorText error={slots.error}/>}<Button type="submit">Send quotation</Button>
  </form></details>
 }

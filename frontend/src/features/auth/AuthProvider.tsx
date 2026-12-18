@@ -6,6 +6,7 @@ import { ApiError, request, type Session, type Profile } from './api'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const cache = useQueryClient()
   const [session, setSession] = useState<Session>()
+  const [passwordUpdated, setPasswordUpdated] = useState(false)
   const activeToken = useRef<string | undefined>(undefined)
   const logout = useCallback(() => { activeToken.current = undefined; setSession(undefined); cache.clear() }, [cache])
   const profile = useQuery({
@@ -29,9 +30,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     cache.clear()
     cache.setQueryData(['profile', next.user.id], next.user)
     activeToken.current = next.accessToken
+    setPasswordUpdated(false)
     setSession(next)
   }
   return <AuthContext.Provider value={{ user: session && profile.data, token: session?.accessToken,
     loading: !!session && profile.isPending, failed: !!session && profile.isError,
+    passwordUpdated, finishPasswordUpdate: () => { setPasswordUpdated(true); logout() },
     begin, logout, refresh: () => void profile.refetch() }}>{children}</AuthContext.Provider>
 }

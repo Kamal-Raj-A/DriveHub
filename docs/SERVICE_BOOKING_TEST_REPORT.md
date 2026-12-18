@@ -54,3 +54,7 @@ Phase 7 did not include a hosted service checkout. The real ₹10 Test Mode resu
 ## Release follow-up
 
 This report preserves the original milestone evidence. See [final verification](FINAL_TEST_REPORT.md) for the Phase 9 regression, V6 migration and hosted Test Mode service payment. The [Phase 10A report](PHASE10A_REPORT.md) covers the current framework and CI results.
+
+## Subsequent verification
+
+The [Phase 10A.2 local report](PHASE10A2_TEST_REPORT.md) covers the 61-test suite, inventory contention, signed event replay and browser review. This report retains the evidence from its original milestone.

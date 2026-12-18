@@ -89,3 +89,13 @@ The V1 baseline creates the agreed tables and dependencies. V2 extends cars with
 ## Release verification
 
 V1–V6 are the release baseline. The regular V5 database upgraded via Spring Boot Flyway and retained the account, vehicle, booking and applied capture counts. An isolated V5 upgrade test preserved its fixture user. See [verification details](FINAL_TEST_REPORT.md).
+
+## Forward migrations after the V6 release
+
+| Migration | Invariants and relationships |
+|---|---|
+| V7 account security | users gains security_version, verification and verified_at. Existing users retain LEGACY status, new users default to PENDING. account_challenges has a composite user/purpose key, unique 32-byte digest, email binding, issue/expiry instants and attempt count. |
+| V8 service requests | service_requests links one customer and workshop to a UUID and at most one unique booking. Customer/date, vendor/date, state/expiry and recent indexes support lists. quote_options keys each reference, revision and slot. request_events indexes reference and event ID and retains the actor and decision. Claims remain in the original booking tables. |
+| V9 refund audit | payment_cases gains customer_reason and refund_step plus a queue index. refund_events references the case and actor, with one event per case and stage. The existing confirmed flag drives net revenue. |
+
+Keep V1–V6 unchanged. Take a backup before upgrading. Verify the migration history, legacy access, existing reservations and payment counts before accepting writes.

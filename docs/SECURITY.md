@@ -68,3 +68,9 @@ These three findings remained open at Phase 9. The migration and regression chec
 ## Secrets and incident response
 
 Hibernate JDBC diagnostics can include rejected values in duplicate-key messages. The application disables that logger and reports unexpected API failures by request ID and type. Keep local configuration in the ignored root .env. Never commit private files, payment identifiers, dumps or browser traces. Anything under VITE_ is public. Use restricted deployment credentials outside the checkout. Never post a token or raw scanner finding in a public issue. If compromised, stop publication, revoke the material, rotate affected keys, invalidate sessions, review access and coordinate any history cleanup with the repository owner. Reconcile provider transactions independently. See [deployment and restore](DEPLOYMENT.md).
+
+## Phase 10A.2 controls
+
+[Account security](AUTHENTICATION_RECOVERY.md) adds email-bound challenges, per-account and peer throttling, and a persisted version check for bearer tokens. Changing or resetting the password invalidates outstanding sessions. Normal logout still clears only the local session. Protect the signing key since the application also uses it with a distinct challenge prefix. Keep mail bodies, fragments, credentials, request payloads and the local catcher out of telemetry.
+
+Only explicitly configured Test Mode keys can be used. Checkout availability reports configuration only. Verify capture evidence server-side for all three reservation paths. Payment-case simulation sends no funds. A receipt requires an applied payment and booking ownership. Never publish receipts, demo login files or inbox captures. See [current verification and limits](PHASE10A2_TEST_REPORT.md). Historical container scans apply to their original images.

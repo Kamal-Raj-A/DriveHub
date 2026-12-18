@@ -1,6 +1,6 @@
 # DriveHub demonstration
 
-Use a separate local Compose project and unique data for a rehearsal. See [local setup](../README.md#local-development) and [administrator initialization](../README.md#sign-in-and-test-the-three-roles). Use three browser profiles to avoid losing the in-memory session. No permanent demo users or records are required.
+Use a separate local Compose project and unique data for a rehearsal. See [local setup](../README.md#local-development) and [administrator initialization](../README.md#sign-in-and-test-the-three-roles). Use three browser profiles to avoid losing the in-memory session. Use [Mailpit](AUTHENTICATION_RECOVERY.md) to verify each new email before login. Use disposable accounts for password exercises. See the [local review steps](PHASE10A2_TEST_REPORT.md#personal-review).
 
 ## Vendor and administrator
 
