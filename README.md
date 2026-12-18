@@ -2,7 +2,7 @@
 
 DriveHub connects customers with independent rental fleets and service workshops. Its Java and React application uses MySQL transactions to prevent double-booking and verifies Razorpay captures on the server before confirming a reservation.
 
-**Published baseline** · [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests, frontend lint, type checking and the production build. The [subsequent local review](docs/PROGRESS.md#local-release-review--15-december-2026) passed 52 backend tests and frontend checks. The application runs locally with Razorpay Test Mode. Public deployment and provider-delivered webhook verification remain pending.
+**Published baseline** · [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests, frontend lint, type checking and the production build. The [local candidate](docs/PROGRESS.md#runtime-verification--18-december-2026) passed 52 backend tests, frontend checks and an isolated AMD64 deployment test. See the [runtime security assessment](docs/SECURITY.md#current-dependency-assessment) for remaining risks. The application runs locally with Razorpay Test Mode. Public deployment and provider-delivered webhook verification remain pending.
 
 ![DriveHub home with car search and live service listings](docs/screenshots/landing.png)
 

@@ -172,8 +172,8 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Published Phase 10A and fast-forwarded main to [bd253cc](https://github.com/Kamal-Raj-A/DriveHub/commit/bd253ccad5281408c09d133a6a9be8fe61d7a797). [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests with no skips, errors or failures. Frontend installation, lint, typecheck and build passed.
 - [x] Updated the [provider-independent VM guide](CLOUD_DEPLOYMENT.md). GitHub Actions runs CI only. No public application deployment has started.
 - [x] GitHub Student Developer Pack approval was reported on 14 December 2026.
-- [ ] Benefits activation is expected on 17 December 2026, pending confirmation. Check the dashboard before relying on any offer.
-- [ ] Select a host after confirming eligibility, capacity and a zero-cost operating budget. Oracle and Azure registration verification remains unresolved. No credit card or paid hosting plan is available for this deployment.
+- [x] Student Pack benefits obtained. [Azure for Students](CLOUD_DEPLOYMENT.md#azure-for-students-estimate--18-december-2026) is preferred.
+- [ ] Confirm Azure eligibility, subscription verification, quota, spending protection and the operating budget. No paid plan has been selected.
 
 #### Local release review · 15 December 2026
 
@@ -182,4 +182,14 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Passed ESLint, TypeScript and the production build. Chrome with intercepted API fixtures checked post-registration login recovery, the upcoming filter, stale quote removal, checkout errors and dashboard widths of 375 and 1280 pixels.
 - [x] Matched the API guide against 68 controller method and path combinations. Validated both Compose configurations without changing services. The six migrations and deployment definitions are unchanged.
 - [x] OSV returned no matches for 133 runtime coordinates. Full and production npm audits reported zero findings. Trivy found no high or critical OS matches on the eight cached Phase 10A AMD64 and ARM64 images.
-- [ ] Run CI on the approved candidate, rebuild and scan its images, then rehearse deployment on the selected host. Existing image and hosted payment evidence predates this review.
+- [ ] Candidate CI and a rehearsal on an approved host remain pending. See the local checks below.
+
+#### Runtime verification · 18 December 2026
+
+- [x] Preserved the 14 reviewed fixes, all six migration files and the complete application test suite. Only the backend runtime packaging and documentation changed.
+- [x] Maven verify passed 52 tests with zero failures, errors or skips. Surefire reported a fork still waiting for shutdown hooks 30 seconds after exit was requested. Maven finished successfully. Watch teardown on CI. The rental and service races returned 1/100 and 1/50 successful claims with 99 and 49 conflicts. Fifty signed deliveries gave one inbox row, applied payment and confirmation notice.
+- [x] Clean npm installation, ESLint, typecheck and production build passed. Gitleaks found no matches in the isolated build output. See the [runtime comparison](SECURITY.md#current-dependency-assessment) for scan scope and remaining risk.
+- [x] The loopback-only AMD64 Compose test used isolated credentials, networks and volumes. All four containers reported healthy. Checked login, pending vendor denial, approval, customer/vendor/admin access and concurrent rental and service requests through Nginx. Each five-way race produced one hold. An invalid webhook signature returned 401. A signed authorization event and replay returned 204 twice with one inbox record. Repeated both races on the final AMD64 image with fresh dates. Oversized API and webhook requests returned 413. Sign-in and payment verification quotas returned 429.
+- [x] Container recreation preserved six applied migrations, three synthetic users, two bookings, two car days, one slot claim and the inbox row. All roles regained access after restart. Redis returned PONG and retained an expiring test key across a separate restart.
+- [x] The final AMD64 and emulated ARM64 images ran Temurin 21.0.13.1+2 as UID 10001. Both default JVM trust managers validated a captured public Razorpay certificate chain offline and converted Kolkata midnight to the expected UTC instant. The ARM64 health command accepted UP and rejected DOWN on an HTTP 200 loopback fixture. These checks did not exercise provider delivery or a native ARM host.
+- [ ] Review residual findings, authorize publication and verify remote CI. Native ARM64 validation, Azure subscription checks, provider delivery and any public deployment remain separate gates.

@@ -4,7 +4,7 @@ This is a plan for a future approved host. No cloud provider has been selected. 
 
 ## Provider and capacity checks
 
-When [Student Pack](https://education.github.com/pack) benefits activate, check the actual offer terms before redeeming. Verify region, Linux VM eligibility, identity checks, card requirements, credit expiry, storage, public IP, outbound traffic, backups, DNS, tax and overages. Reject any offer requiring an unavailable card, paid activation or uncapped charges. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire. If no offer qualifies, retain the local demo.
+[Student Pack](https://education.github.com/pack) benefits have been obtained. Azure for Students is the preferred candidate. Verify the actual subscription, quota, remaining credit, expiry and spending limit before any deployment. Keep the local demo if verification fails or activation requires a paid plan. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire.
 
 | Light demo estimate | vCPU | RAM | Persistent SSD |
 | --- | ---: | ---: | ---: |
@@ -13,7 +13,26 @@ When [Student Pack](https://education.github.com/pack) benefits activate, check 
 
 These are planning estimates. Prefer the recommended size for the commands below. Reserve 1–2 GB for Ubuntu, 2–3 GB for Java, 1–2 GB for MySQL and about 1 GB for Nginx and Redis combined. Allow 20–30 GB for builds and cache. Monitor memory and avoid concurrent builds. No prebuilt registry images are currently published.
 
-Prefer Ubuntu Server 24.04 LTS AMD64 for the first trial. The complete stack ran on AMD64. ARM64 builds and component checks passed under emulation, including MySQL with native AIO disabled automatically. Repeat startup, migrations, role flows and contention tests on real ARM before exposure. No provider SDK, host JVM or Node installation is required.
+Prefer Ubuntu Server 24.04 LTS AMD64 for the first trial. The complete stack ran on AMD64. Check the [runtime assessment](SECURITY.md#current-dependency-assessment) before selecting an image. Repeat startup, migrations, role flows and contention tests on real ARM before considering ARM64. No provider SDK, host JVM or Node installation is required.
+
+## Azure for Students estimate · 18 December 2026
+
+The [student offer](https://azure.microsoft.com/en-us/pricing/offers/ms-azr-0170p/) requires age 18+, full-time enrollment at an accredited two- or four-year degree-granting institution and academic email verification. Eligible students can sign up without a credit card for USD 100 over 12 months. Confirm eligibility separately with Microsoft. Assume service stops when credit runs out and exclude any renewal. The [listed free VM hours](https://azure.microsoft.com/en-us/free/students/) cover smaller SKUs. The 1 GiB AMD B2ats v2 is too small for this stack.
+
+Budget one burstable [Standard_B2als_v2](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series) (2 vCPU, 4 GiB) running MySQL, Redis, Spring Boot and Nginx with React. Prebuild images elsewhere, load them privately and check memory, swap, CPU credits and disk use during a representative demo. The JVM's 70% maximum heap setting leaves little headroom without a container limit. Prefer 8 GiB B2as v2 if memory pressure persists. All values below are USD retail estimates before tax.
+
+| Region | Linux per hour | E6 disk per month | 730 h total | Months on $100 | 40 h total | Months on $100 | 8 GiB at 730 h |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Central India | 0.0246 | 5.28 | 27.27 | 3.67 | 10.05 | 9.95 | 45.23 |
+| South India | 0.0530 | 4.80 | 47.57 | 2.10 | 10.72 | 9.32 | 86.26 |
+| West India | 0.0481 | 5.28 | 44.42 | 2.25 | 10.99 | 9.10 | 79.61 |
+
+Use the [Azure Retail Prices API](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices) with Consumption pricing, Linux on-demand meters and region names centralindia, southindia and westindia. Exclude Windows, Spot, Low Priority and Cloud Services. A price does not guarantee student capacity. No matching B2als v2 rate was returned for India South Central. Confirm [region access](https://learn.microsoft.com/en-us/azure/reliability/regions-list) and quota before relying on any region, including Jio locations. Jio India Central and Jio India West returned the same rates as Central India for these meters. Neither is assumed available to a student subscription.
+
+- Multiply hourly compute by allocated hours. For 8 GiB the hourly rates in table order are $0.0492, $0.106 and $0.0963. For demos, run ten four-hour sessions and [deallocate](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing) the VM between sessions. A guest shutdown alone can leave compute billable. Webhook delivery and scheduled work pause while offline.
+- Add one persistent 64 GiB [Standard SSD LRS](https://azure.microsoft.com/en-us/pricing/details/managed-disks/) OS disk including Docker volumes. Budget 1 million operations continuously or 100,000 for demos at $0.0028, $0.00302 and $0.00276 per 10,000. Keep the disk and [Standard static public IPv4](https://azure.microsoft.com/en-us/pricing/details/ip-addresses/) for the full month, including deallocated hours. IPv4 costs $0.005 × 730 = $3.65. No IP has been allocated.
+- Add 5 GB of encrypted database dumps in same-region [Hot LRS Blob Storage](https://azure.microsoft.com/en-us/pricing/details/storage/blobs/) at $0.020, $0.0238 and $0.020 per GB-month plus 1,000 writes and 100 reads (under $0.006 total for these requests). This excludes managed backup, snapshots and cross-region replication.
+- Allow $0 for [Let's Encrypt](https://letsencrypt.org/getting-started/) certificates with existing DNS and light traffic within the first 100 GB/month of [internet egress](https://azure.microsoft.com/en-us/pricing/details/bandwidth/). Reprice excess traffic, domain registration, paid DNS, telemetry and additional network services separately. Recheck actual costs after the first session. Even the Central India demo schedule exceeds $100 over a full year.
 
 ## Fresh Ubuntu host
 

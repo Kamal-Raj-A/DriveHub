@@ -11,7 +11,39 @@
 
 ## Current dependency assessment
 
-The [15 December local review](PROGRESS.md#local-release-review--15-december-2026) checked 133 Maven runtime coordinates and the npm dependency tree. Trivy checked the previously built deployment images. Rebuild and reassess the current source before staging. These checks have limited scope and depend on the advisory databases available at scan time.
+### Runtime selection · 18 December 2026
+
+Use the digest-pinned [Temurin images](../backend/Dockerfile) for the two deployment targets. AMD64 uses Alpine 3.24 with vendor updates. ARM64 keeps Ubuntu 22.04 with vendor updates. The unchanged Jammy JDK builder contributes only the application JAR. Both targets run as 10001 and check the fixed loopback Actuator URL for UP. Rebuild with fresh package indexes and rescan each target before staging. Digest pins identify the bases, while subsequent package upgrades can change the output.
+
+[Temurin 21 LTS](https://adoptium.net/support/) has a support horizon of at least September 2031. Track [Alpine main](https://alpinelinux.org/releases/) through June 2028 and replace or re-evaluate [Jammy](https://ubuntu.com/about/release-cycle) before standard maintenance ends in 2027. Docker Official Images mapped the [Alpine recipe](https://github.com/adoptium/containers/blob/717fd25f8e0008b474f813353a9608ff01ad64ea/21/jre/alpine/3.24/Dockerfile) to the Adoptium project. Registry indexes included AMD64 and ARM64 for Temurin, [Google Distroless](https://github.com/GoogleContainerTools/distroless) and [Azul Zulu](https://docs.azul.com/core/install/linux-ca-docker). Publisher and digest checks did not independently verify image signatures.
+
+Trivy 0.77.0 used one offline DB snapshot updated 18 December at 01:19:06 UTC. Scans used saved images with OS package inventories, no exclusions and no severity filter. Counts are package/advisory matches. A CVE may affect multiple packages. The first row gives historical context and used the earlier database.
+
+| Java 21 image or control | OS packages | Critical | High | Medium | Low | Unknown | Distinct CVEs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original AMD64, 15 December | 143 | 0 | 0 | 45 | 22 | 0 | 38 |
+| Same original AMD64, rescanned | 143 | 0 | 0 | 47 | 24 | 0 | 43 |
+| Patched Jammy AMD64 control | 143 | 0 | 0 | 43 | 22 | 0 | 37 |
+| Temurin Alpine 3.24 AMD64 base | 73 | 0 | 19 | 22 | 13 | 0 | 28 |
+| **Final AMD64 backend** | 73 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Patched Alpine 3.24 ARM64 trial | 73 | 0 | 7 | 6 | 3 | 0 | 6 |
+| **Final ARM64 backend** | 143 | 0 | 0 | 43 | 22 | 0 | 37 |
+| Patched Temurin UBI 9 Minimal, each architecture | 149 | 0 | 3 | 178 | 216 | 0 | 234 |
+| Temurin UBI 10 Minimal AMD64 base | 155 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Distroless Java 21 Debian 13 nonroot AMD64 | 25 | 0 | 9 | 32 | 21 | 4 | 41 |
+| Zulu Alpine AMD64 base | 33 | 0 | 3 | 3 | 3 | 0 | 3 |
+| Patched Zulu Alpine AMD64 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Temurin Alpine retains the JRE distribution, reduces installed packages and removes several affected utilities and glibc on AMD64. Patched Zulu also scored well, with a distribution change. Distroless would require a different probe. UBI 10 had more packages and its zero count needs independent confirmation of [Red Hat content mapping](https://trivy.dev/docs/latest/coverage/os/rhel/). The patched ARM64 Alpine 3.23 and 3.22 controls still had 10 and 11 high matches respectively.
+
+### Fixes and exposure
+
+- The refreshed original scan identified six fixable matches in dpkg, perl-base and wget. Updated Jammy AMD64 packages 1.21.1ubuntu2.7, 5.34.0-3ubuntu1.13 and 1.21.2-2ubuntu1.6 respectively addressed these. The final ARM64 results match the patched Jammy control by CVE and package. Trivy supplied no fixed version for those 65 matches. Ubuntu reports a [deferred OpenSSL fix](https://ubuntu.com/security/CVE-2026-121481) and [SQLite work in progress](https://ubuntu.com/security/CVE-2026-145576). Monitor vendor updates and rebuild when published.
+- AMD64 Alpine updated BusyBox to 1.37.0-r35 and sqlite-libs to 3.54.1-r1. The ARM64 3.24 indexes checked offered r32 and r0 respectively. The six CVEs affect wget, shell/awk handling and SQLite recovery. The fixed loopback probe uses no FTP resume or variable URL. The application uses MySQL and does not invoke SQLite recovery or run user scripts. Keep the ARM64 Alpine trial out of deployment until packages catch up.
+- On AMD64 the running JVM mapped musl and JDK libraries. No system OpenSSL, SQLite or GnuTLS mapping appeared in that sample. Razorpay uses Java HTTP and JSSE. Shell utilities execute during builds and health checks. A process snapshot cannot rule out later native loads, transitive use or local attack paths. Check new native dependencies for musl compatibility.
+- On ARM64 the JVM loads glibc and the health check runs a fixed shell command. Treat both as exposed locally. No application path was identified for native CP949 conversion, attacker-controlled shell patterns or SQLite statements. The remaining utility and library advisories still require review if inputs, integrations or installed software change.
+- The older AMD64 web and Redis images each gained 6 high, 6 medium and 3 low BusyBox-family matches (5 CVEs per image). Fresh builds with the existing package upgrades cleared them. The unchanged MySQL image also returned zero. No new scan of the other ARM64 services was performed.
+- [Alpine advisory coverage](https://trivy.dev/docs/latest/coverage/os/alpine/) differs from Ubuntu and excludes some statuses, including deferred fixes. Zero matches cannot establish that all prior issues were fixed or that the JRE itself is clean. OS scans exclude application bytecode, build stages and the host kernel. OSV returned no advisories for 133 Maven runtime coordinates and npm audit returned zero. Refresh all checks on the exact release images. Residual risk needs an owner decision before publication or deployment.
 
 ## Phase 10A update
 
