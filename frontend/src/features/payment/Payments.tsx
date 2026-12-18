@@ -1,3 +1,6 @@
+import {Receipt,Refunds} from './Aftercare'
+import {useLocation} from 'react-router'
+import {useEffect,useRef} from 'react'
 import { DemoNotice,useCheckout } from './Status'
 import { Link } from 'react-router'
 import { useState } from 'react'
@@ -40,6 +43,7 @@ export function PayNow({booking}:{booking:string}) {
     if(order.state!=='READY') {setMessage('DriveHub is checking the original order. Retry shortly.');return}
     await loadCheckout()
     const Checkout=window.Razorpay
+    if(!/^rzp_test_[a-zA-Z0-9]+$/.test(order.keyId))throw new Error('Only test checkout is supported.')
     if(!Checkout) throw new Error('Checkout is unavailable.')
     const result=await new Promise<Callback|undefined>(resolve=>{
       const widget=new Checkout({key:order.keyId,order_id:order.providerOrderId,amount:order.amountMinor,currency:order.currency,
@@ -55,6 +59,15 @@ export function PayNow({booking}:{booking:string}) {
     },token)
     setMessage(verified.disposition==='PROCESSED'?'Payment verified.':verified.disposition==='REVIEW'?'Payment is under review.':'Awaiting provider capture.')
   },onError:()=>setMessage('Check your booking status before retrying.'),onSettled:()=>Promise.all(['bookings','payments','cases'].map(k=>cache.invalidateQueries({queryKey:[k]})))})
+  const location=useLocation()
+  const auto=useRef(!!location.state?.checkout)
+  useEffect(()=>{
+    if(auto.current&&checkout.data?.available&&!checkout.error){
+      auto.current=false
+      window.history.replaceState({...window.history.state,usr:null},'')
+      pay.mutate()
+    }
+  },[checkout.data,checkout.error,pay])
   return <div className="mt-3 grid gap-2"><DemoNotice/>{checkout.data?.available&&!checkout.error&&<Button className="w-full bg-blue-700 py-3 sm:w-56" disabled={pay.isPending} onClick={()=>pay.mutate()}>{pay.isPending?'Processing…':message||pay.error?'Retry test checkout':'Pay Now'}</Button>}<button className="w-fit underline" onClick={()=>void cache.invalidateQueries({queryKey:['bookings']})}>Refresh payment status</button>
     <p role="status">{message}</p>{pay.error && <ErrorText error={pay.error}/>}</div>
 }
@@ -65,13 +78,14 @@ type Review={id:string;bookingId:string|null;reason:string;state:string;provider
 export function PaymentHistory({admin=false}:{admin?:boolean}) {
   const {token,user}=useAuth()
   const [page,setPage]=useState(0)
-  const list=useQuery({refetchInterval:15000,queryKey:['payments',user?.id,admin,page],queryFn:()=>request<Payment[]>((admin?'/admin':'/me')+'/payments?page='+page,'GET',undefined,token)})
+  const bookingId=new URLSearchParams(useLocation().search).get("bookingId")
+  const list=useQuery({refetchInterval:15000,queryKey:['payments',user?.id,admin,page,bookingId],queryFn:()=>request<Payment[]>((admin?'/admin':'/me')+'/payments?page='+page+(bookingId?'&bookingId='+encodeURIComponent(bookingId):''),'GET',undefined,token)})
   return <section className="grid gap-4"><h1 className="text-3xl font-semibold">{admin?'Platform payments':'Payment history'}</h1>
     <p>Razorpay Test Mode · Applied payments are recorded against their original reservation.</p>
-    {list.isPending && <p role="status">Loading payments…</p>}{list.error && <ErrorText error={list.error}/>}
+    <Refunds admin={admin}/>{list.isPending && <p role="status">Loading payments…</p>}{list.error && <ErrorText error={list.error}/>}
     {list.data?.length===0 && <p className={panel}>No payments recorded.</p>}
     {list.data?.map(p=><article className={panel} key={p.id}><strong>{p.kind} #{p.bookingId} · {p.currency==='INR'?money(p.amountMinor/100):p.amountMinor+' minor units '+p.currency}</strong>
-      <p className="status" data-state={p.applied?'CONFIRMED':''}>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p><Link className="text-blue-700 underline" to={(admin?'/admin':'/me')+'/bookings/'+p.bookingId}>Booking details</Link></article>)}
+      <p className="status" data-state={p.applied?'CONFIRMED':''}>{p.status} · {p.applied?'Applied to booking':'Unapplied'}</p><p className="break-all text-sm">{p.providerPaymentId} · {p.providerOrderId}</p><Link className="text-blue-700 underline" to={(admin?'/admin':'/me')+'/bookings/'+p.bookingId}>Booking details</Link>{!admin&&p.applied&&<Receipt id={p.bookingId}/>}</article>)}
     <Pager page={page} next={list.data?.length===25} change={setPage}/>
     {admin && <ReviewQueue/>}</section>
 }
@@ -91,7 +105,7 @@ function ReviewQueue() {
     {list.isPending && <p>Loading cases…</p>}{list.error && <ErrorText error={list.error}/>}
     {action.error && <ErrorText error={action.error}/>}
     {list.data?.length===0 && <p className={panel}>No cases in this queue.</p>}
-    {list.data?.map(c=><div key={c.id} className={panel+' grid gap-2'}><strong>Case #{c.id} · {c.reason.replaceAll('_',' ')}</strong>
+    {list.data?.filter(c=>c.reason!=='PAID_CANCELLATION').map(c=><div key={c.id} className={panel+' grid gap-2'}><strong>Case #{c.id} · {c.reason.replaceAll('_',' ')}</strong>
       <p className="break-all">{[c.bookingId && 'Booking #'+c.bookingId,c.providerOrderId,c.providerPaymentId,c.eventId].filter(Boolean).join(' · ')}</p>
       {c.state==='OPEN'?<><Button className="w-fit" disabled={action.isPending} onClick={()=>action.mutate({id:c.id})}>Retry reconciliation</Button>
         <form className="grid gap-2" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);

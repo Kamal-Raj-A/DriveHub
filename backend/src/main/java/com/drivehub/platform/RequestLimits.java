@@ -70,7 +70,7 @@ public class RequestLimits implements WebMvcConfigurer,HandlerInterceptor {
             case "/api/v1/auth/verify","/api/v1/auth/resend","/api/v1/auth/forgot-password","/api/v1/auth/reset-password","/api/v1/me/password" -> "security";
             case "/api/v1/auth/login" -> "login";
             case "/api/v1/auth/register","/api/v1/auth/register/vendor" -> "register";
-            case "/api/v1/me/bookings/rentals","/api/v1/me/bookings/services" -> "booking";
+            case "/api/v1/me/requests","/api/v1/{area:me|vendor}/requests/{id}/decision","/api/v1/vendor/requests/{id}/quote","/api/v1/me/bookings/rentals","/api/v1/me/bookings/services" -> "booking";
             case "/api/v1/me/bookings/{id}/payment-order", "/api/v1/me/bookings/{id}/payment-verification" -> "order";
             default -> path.startsWith("/api/v1/cars") || path.startsWith("/api/v1/services") ||
                     path.startsWith("/api/v1/service-slots") || path.endsWith("/{id}/reviews") ? "catalog":null;

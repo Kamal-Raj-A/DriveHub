@@ -1,3 +1,4 @@
+import { Requests } from './features/servicing/Requests'
 import { Support } from './features/home/Support'
 import { Security } from './features/auth/Security'
 import { StrictMode } from 'react'
@@ -49,6 +50,7 @@ createRoot(container).render(
             </Route>
             <Route element={<Protected role="ADMIN" />}><Route path="admin/cars" element={<Listings admin />} /></Route>
             {(['me','vendor','admin'] as const).map(area=><Route key={area} element={<Protected role={bookingRoles[area]} />}>
+              <Route path={area+'/requests'} element={<Requests area={area}/>}/>
               <Route path={area+'/bookings'} element={<BookingList area={area}/>}/>
               <Route path={area+'/bookings/:id'} element={<BookingDetails area={area}/>}/>
             </Route>)}

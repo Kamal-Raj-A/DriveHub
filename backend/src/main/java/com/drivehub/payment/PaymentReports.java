@@ -53,13 +53,14 @@ class PaymentReports {
     }
     @Transactional
     void resolve(long id,long admin,String note,String reference,boolean refundConfirmed) {
-        var rows=db.queryForList("SELECT state,resolution,provider_reference,reason,refund_confirmed+0 AS refunded FROM payment_cases WHERE id=? FOR UPDATE",id);
+        var rows=db.queryForList("SELECT refund_step,state,resolution,provider_reference,reason,refund_confirmed+0 AS refunded FROM payment_cases WHERE id=? FOR UPDATE",id);
         if(rows.isEmpty()) throw OrderTransactions.missing();
         var row=rows.getFirst();
         if("RESOLVED".equals(row.get("state"))) {
             if(refundConfirmed==(((Number)row.get("refunded")).intValue()==1) && note.equals(row.get("resolution")) && reference.equals(row.get("provider_reference"))) return;
             throw closed();
         }
+        if(java.util.Set.of("REQUESTED","APPROVED").contains(String.valueOf(row.get("refund_step")))) throw closed();
         if(refundConfirmed && !"PAID_CANCELLATION".equals(row.get("reason")))
             throw new IdentityFailure(HttpStatus.BAD_REQUEST,"INVALID_CASE","Only applied cancellation refunds count against booking revenue.");
         db.update("""

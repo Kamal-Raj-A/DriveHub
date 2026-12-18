@@ -54,23 +54,40 @@ class RentalReservations {
             var agreed=bay.lockSlot(slot);
             existing=replay(customer,key,hash);
             if(existing!=null) return existing;
-            lifecycle.settleSlot(slot);
-            var now=lifecycle.now();
-            bay.requireAvailable(slot,agreed,now);
-            var generated=new GeneratedKeyHolder();
-            jdbc.sql("""
-                    INSERT INTO bookings(customer_id,vendor_id,kind,slot_id,starts_at,ends_at,status,created_at,expires_at,
-                        updated_at,unit_price_minor,quantity,total_minor,currency,request_key,request_hash,service_label,pickup_label)
-                    VALUES (?,?,'SERVICE',?,?,?,'PENDING',?,?,?,?,1,?,'INR',?,?,?,?)
-                    """).params(customer,agreed.vendor(),slot,agreed.start(),agreed.end(),now,now.plusMinutes(15),now,
-                            agreed.price(),agreed.price(),key,hash,agreed.label(),agreed.location()).update(generated,"id");
-            long id=Objects.requireNonNull(generated.getKey()).longValue();
-            try {
-                jdbc.sql("INSERT INTO slot_claims(slot_id,booking_id) VALUES (?,?)").params(slot,id).update();
-            } catch(DuplicateKeyException e) { throw unavailable(); }
-            lifecycle.recordTransition(id);
-            return new Result(queries.detail(new BookingQueries.Access(BookingQueries.Scope.CUSTOMER,customer),id),true);
+            return claimAppointment(customer,key,slot,hash,agreed);
         });
+    }
+
+    // The caller owns the request lock and the outer transaction.
+    long quotedAppointment(long customer,String ref,long slot,long vendor) {
+        var agreed=bay.lockSlot(slot);
+        if(agreed.vendor()!=vendor)throw unavailable();
+        var terms=jdbc.sql("""
+            SELECT service,labour+parts FROM service_requests r JOIN quote_options o ON o.ref=r.ref AND o.revision=r.revision
+            WHERE r.ref=? AND o.slot_id=? AND r.state='QUOTED' AND r.expires>UTC_TIMESTAMP(6)
+            """).params(ref,slot).query((rs,n)->new com.drivehub.servicing.ServiceBay.Slot(vendor,rs.getString(1),
+                agreed.location(),rs.getLong(2),agreed.start(),agreed.end(),agreed.offered())).optional().orElseThrow(Bookings::unavailable);
+        return Long.parseLong(claimAppointment(customer,"quote:"+ref,slot,digest("quote:"+ref+":"+slot),terms).booking().id());
+    }
+
+    private Result claimAppointment(long customer,String key,long slot,byte[] hash,com.drivehub.servicing.ServiceBay.Slot agreed){
+        lifecycle.settleSlot(slot);
+        var now=lifecycle.now();
+        bay.requireAvailable(slot,agreed,now);
+        var generated=new GeneratedKeyHolder();
+        jdbc.sql("""
+                INSERT INTO bookings(customer_id,vendor_id,kind,slot_id,starts_at,ends_at,status,created_at,expires_at,
+                    updated_at,unit_price_minor,quantity,total_minor,currency,request_key,request_hash,service_label,pickup_label)
+                VALUES (?,?,'SERVICE',?,?,?,'PENDING',?,?,?,?,1,?,'INR',?,?,?,?)
+                """).params(customer,agreed.vendor(),slot,agreed.start(),agreed.end(),now,now.plusMinutes(15),now,
+                        agreed.price(),agreed.price(),key,hash,agreed.label(),agreed.location()).update(generated,"id");
+        long id=Objects.requireNonNull(generated.getKey()).longValue();
+        try {
+            jdbc.sql("INSERT INTO slot_claims(slot_id,booking_id) VALUES (?,?)").params(slot,id).update();
+        } catch(DuplicateKeyException e) { throw unavailable(); }
+        lifecycle.recordTransition(id);
+        return new Result(queries.detail(new BookingQueries.Access(BookingQueries.Scope.CUSTOMER,customer),id),true);
+
     }
 
     private Result attempt(long customer,String key,String normalized,java.util.function.Function<byte[],Result> operation) {

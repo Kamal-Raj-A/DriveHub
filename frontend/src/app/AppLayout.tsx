@@ -5,8 +5,8 @@ import { home } from '@/features/auth/api'
 import { NoticeBell } from '@/features/community/Community'
 import { ApiStatus } from '@/features/status/ApiStatus'
 
-const admin=[['/admin','Overview'],['/admin/cars','Car listings'],['/admin/services','Service catalog'],['/admin/bookings','Platform bookings'],['/admin/payments','Payments and reviews'],['/admin/reviews','Review moderation']]
-const vendor=[['/vendor','Overview'],['/vendor/fleet','My Fleet'],['/vendor/services','My Services'],['/vendor/bookings','Vendor bookings']]
+const admin=[['/admin','Overview'],['/admin/requests','Service requests'],['/admin/cars','Car listings'],['/admin/services','Service catalog'],['/admin/bookings','Platform bookings'],['/admin/payments','Payments and reviews'],['/admin/reviews','Review moderation']]
+const vendor=[['/vendor','Overview'],['/vendor/requests','Service requests'],['/vendor/fleet','My Fleet'],['/vendor/services','My Services'],['/vendor/bookings','Vendor bookings']]
 export function AppLayout(){
   const {user,logout}=useAuth()
   const path=useLocation().pathname
@@ -19,7 +19,7 @@ export function AppLayout(){
         </Link>
         <nav aria-label="Marketplace" className="order-last flex w-full flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold md:order-none md:w-auto">
           <NavLink to="/cars">Explore Cars</NavLink><NavLink to="/services">Explore Services</NavLink><NavLink to="/about">About &amp; support</NavLink>
-          {user?.roles.includes('CUSTOMER')&&<><NavLink to="/me/bookings">My Bookings</NavLink><NavLink to="/me/payments">Payment history</NavLink></>}
+          {user?.roles.includes('CUSTOMER')&&<><NavLink to="/me/bookings">My Bookings</NavLink><NavLink to="/me/requests">My requests</NavLink><NavLink to="/me/payments">Payment history</NavLink></>}
         </nav>
         <nav aria-label="Account" className="flex flex-wrap items-center gap-3 text-sm font-semibold">
           {user?<><NoticeBell/><Link to="/security">Security</Link><Link to={home(user)} className="flex items-center gap-1 text-blue-700"><LayoutDashboard size={16}/>My account</Link>

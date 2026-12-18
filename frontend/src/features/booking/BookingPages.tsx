@@ -1,3 +1,4 @@
+import {Receipt,CancelPaid} from '../payment/Aftercare'
 import { DemoNotice,useCheckout } from '@/features/payment/Status'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -142,8 +143,10 @@ export function BookingDetails({area}: {area:Area}) {
       {b.status==='CONFIRMED'&&<p className="rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-900">Payment verified. Your reservation is confirmed.</p>}
       {b.paymentStatus==='UNDER_REVIEW'&&<p className="rounded-xl bg-amber-50 p-4">A payment or refund is under review. Check notifications for updates.</p>}
       <p>Test Mode · Payment status · {b.paymentStatus.replaceAll('_',' ')}</p>
-      {area==='me' && b.canCancel && <Button className="w-fit" variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>
-        {cancel.isPending?'Cancelling…':b.status==='CONFIRMED'?'Cancel and request refund review':'Cancel unpaid booking'}</Button>}
+      {area==='me'&&b.paymentStatus==='CAPTURED'&&<Receipt id={b.id}/>}
+      {area==='me'&&b.status==='CONFIRMED'&&b.canCancel&&<CancelPaid id={b.id} total={b.totalMinor}/>}
+      {area==='me' && b.status==='PENDING' && b.canCancel && <Button className="w-fit" variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>
+        {cancel.isPending?'Cancelling…':'Cancel unpaid booking'}</Button>}
       {area==='vendor' && b.kind==='SERVICE' && b.status==='CONFIRMED' && <>
         <p>Completion is available after the appointment ends.</p>
         <Button className="w-fit" disabled={!b.canComplete || complete.isPending} onClick={()=>complete.mutate()}>Complete appointment</Button>

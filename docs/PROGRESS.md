@@ -199,3 +199,4 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 
 - [ ] Account security and Mailpit in progress. Support, checkout, quotations, receipts, refunds, integration tests and local review pending.
 - [x] V7, recovery, OTP, session revocation, support and checkout availability. Infrastructure suite 15/15 and V6 upgrade passed. Clean npm install, typecheck and audit passed. Full regression and browser checks pending.
+- [x] V8–V9, quotes, receipts and simulated refunds. Maven verification 61/61, UI lint, typecheck and production build passed. Isolated demo upgraded from V6. Manual browser sign-off and deployment remain pending.

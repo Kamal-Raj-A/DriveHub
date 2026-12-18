@@ -111,7 +111,15 @@ public class RentalLifecycle {
                 UPDATE bookings SET status='CONFIRMED',updated_at=UTC_TIMESTAMP(6)
                 WHERE id=? AND status='PENDING' AND expires_at>UTC_TIMESTAMP(6)
                 """).param(id).update();
-        if(updated==1) recordTransition(id);
+        if(updated==1) {
+            recordTransition(id);
+            jdbc.sql("""
+                INSERT INTO notifications(recipient_user_id,event_key,message,destination,created_at)
+                SELECT v.owner_user_id,CONCAT('custom:',q.ref),CONCAT('Custom appointment confirmed · #',q.booking_id),
+                       CONCAT('/vendor/bookings/',q.booking_id),UTC_TIMESTAMP(6)
+                FROM service_requests q JOIN vendors v ON v.id=q.vendor_id WHERE q.booking_id=?
+                """).param(id).update();
+        }
         else settleLockedBooking(id);
         return updated==1;
     }

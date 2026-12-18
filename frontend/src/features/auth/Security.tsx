@@ -47,7 +47,8 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
   setBusy(true);setError('')
   try{
    if(verify||forgot){
-    if(!email){setEmail(form.email.trim());setWait(0)}
+    if(!email&&!form.email?.trim())throw Error('Enter your email address.')
+    if(verify&&!email){setEmail(form.email.trim());setWait(0)}
     await request('/auth/'+(resend?'resend':mode),'POST',{email:email||form.email.trim(),...(verify&&!resend?{code}:{})})
     if(resend){setWait(60);setCode('');return}
     setDone(verify?'Email verified. Sign in to continue.':'If an eligible account exists with this email, password reset instructions will be sent.')
@@ -66,12 +67,12 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
  {done?<p role="status">{done}</p>:missing?<p role="alert">Invalid reset link.</p>:<form onSubmit={send} className="grid gap-4">
  {(verify||forgot)&&(!email||forgot)&&<label>Registered email<input className={field} type="email" name="email" autoComplete="email" defaultValue={email} required/></label>}
  {verify&&<>{email&&<p>Code for {email.replace(/^(.).*@/,'$1•••@')} <button type="button" className="text-blue-700" onClick={()=>{setEmail('');setCode('')}}>Change email</button></p>}
- <label>Six-digit code<input className={field+' text-center text-2xl tracking-[0.4em]'} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} pattern="[0-9]{6}" /></label>
+ <label>Six-digit code<input className={field+' text-center text-2xl tracking-[0.4em]'} autoFocus={!!email} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))} pattern="[0-9]{6}" /></label>
  <p className="text-sm text-slate-600">Use the latest email. Codes expire after 10 minutes.</p></>}
  {!verify&&!forgot&&<PasswordFields change={change}/>}
  {error&&<p role="alert" className="text-red-700">{error}</p>}
  <Button disabled={busy||verify&&code.length!==6}>{busy?'Please wait…':verify?'Verify email':forgot?'Send Reset Link':change?'Update Password':'Reset Password'}</Button>
- {verify&&<button id="resend" disabled={busy||!!wait} className="text-blue-700 disabled:text-slate-500">{wait?'Resend in '+wait+'s':'Send a new code'}</button>}
+ {verify&&<button id="resend" formNoValidate disabled={busy||!!wait} className="text-blue-700 disabled:text-slate-500">{wait?'Resend in '+wait+'s':'Send a new code'}</button>}
  </form>}
  {mode==='reset-password'&&!done&&<Link className="text-blue-700" to="/forgot-password">Request another reset link</Link>}
  <Link className="text-blue-700" to="/login">Return to login</Link></section>

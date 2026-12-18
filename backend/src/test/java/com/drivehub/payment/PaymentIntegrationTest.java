@@ -215,7 +215,92 @@ class PaymentIntegrationTest {
         assertThat(state()).isEqualTo("CONFIRMED");
     }
 
+    @Test void testKeysOnly(){
+        for(String key:List.of("rzp_live_fixture","unknown","")){
+            var config=new PaymentSettings(true,key,"fixture","fixture");
+            assertThat(config.available).isFalse();
+            org.assertj.core.api.Assertions.assertThatThrownBy(config::authorization).isInstanceOf(com.drivehub.identity.IdentityFailure.class);
+        }
+    }
+    @Test void receiptAndSimulatedRefund()throws Exception{
+        String pdf=url()+"/receipt";
+        assertThat(call(buyer,get(pdf),null).status).isEqualTo(404);
+        ready();send("receipt"+booking,"payment.captured",capture());
+        assertThat(call(other,get(pdf),null).status).isEqualTo(404);
+        var bytes=mvc.perform(get(pdf).header("Authorization","Bearer "+buyer.token)).andReturn().getResponse().getContentAsByteArray();
+        try(var doc=org.apache.pdfbox.Loader.loadPDF(bytes)){
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("NO REAL MONEY","INR 250.00",payment);
+        }
+        var reason=Map.of("reason","Travel plans changed");
+        assertThat(call(other,post(url()+"/refund"),reason).status).isEqualTo(409);
+        assertThat(call(buyer,post(url()+"/refund"),reason).status).isEqualTo(204);
+        assertThat(call(buyer,post(url()+"/refund"),reason).status).isEqualTo(409);
+        long id=num("SELECT id FROM payment_cases WHERE case_key=?","refund:"+payment);
+        var admin=actor("ADMIN");
+        String path="/api/v1/admin/refunds/"+id;
+        var approve=Map.of("stage","APPROVED","note","Valid cancellation");
+        var results=race(2,i->()->call(admin,put(path),approve).status);
+        assertThat(results).containsExactlyInAnyOrder(204,409);
+        assertThat(num("SELECT refund_confirmed+0 FROM payment_cases WHERE id=?",id)).isZero();
+        var complete=Map.of("stage","REFUNDED","note","Simulated completion");
+        assertThat(call(admin,put(path),complete).status).isEqualTo(204);
+        assertThat(call(admin,put(path),complete).status).isEqualTo(409);
+        assertThat(call(vendor,get("/api/v1/vendor/dashboard"),null).body.path("counts").path("Net revenue").asLong()).isZero();
+    }
     @Nested class Appointments {
+        String requestFor(Actor customer)throws Exception{
+            String ref=UUID.randomUUID().toString();
+            var data=Map.of("reference",ref,"vendorId",num("SELECT id FROM vendors WHERE owner_user_id=?",vendor.id),
+                "make","Tata","model","Punch","preferred",LocalDate.now().plusDays(2),"description","Check the air conditioning");
+            for(int i=0;i<2;i++)assertThat(call(customer,post("/api/v1/me/requests"),data).status).isEqualTo(201);
+            return ref;
+        }
+        void offer(String ref,long slot)throws Exception{
+            var body=Map.of("version",1,"service","AC inspection","minutes",30,"labour",20000,"parts",5000,
+                "slots",List.of(slot),"expires",Instant.now().plusSeconds(3600));
+            String url="/api/v1/vendor/requests/"+ref+"/quote";
+            assertThat(call(garage("APPROVED"),put(url),body).status).isEqualTo(404);
+            assertThat(call(vendor,put(url),body).status).isEqualTo(204);
+            assertThat(num("SELECT COUNT(*) FROM notifications WHERE event_key=?","quote:"+ref+":1")).isOne();
+        }
+        Response accept(Actor who,String ref,long slot)throws Exception{
+            return call(who,post("/api/v1/me/requests/"+ref+"/decision"),Map.of("version",2,"action","ACCEPT","slot",slot));
+        }
+        @Test void customCapture()throws Exception{
+            long slot=slot(vendor);
+            String ref=requestFor(buyer);
+            offer(ref,slot);
+            assertThat(accept(other,ref,slot).status).isEqualTo(404);
+            assertThat(call(buyer,post("/api/v1/me/requests/"+ref+"/decision"),
+                Map.of("version",2,"action","ACCEPT","slot",slot,"amount",1)).status).isEqualTo(400);
+            var result=accept(buyer,ref,slot);
+            assertThat(result.status).isEqualTo(200);
+            booking=result.body.path("bookingId").asLong();
+            assertThat(accept(buyer,ref,slot).body.path("bookingId").asLong()).isEqualTo(booking);
+            ready();send("custom"+booking,"payment.captured",capture());
+            assertThat(state()).isEqualTo("CONFIRMED");
+            assertThat(call(buyer,get("/api/v1/me/requests?reference="+ref),null).body.get(0).path("status").asText()).isEqualTo("BOOKED");
+        }
+        @Test void quoteContentionAndExpiry()throws Exception{
+            long slot=slot(vendor);
+            String first=requestFor(buyer),second=requestFor(other);
+            offer(first,slot);offer(second,slot);
+            assertThat(race(2,i->()->(i==0?accept(buyer,first,slot):accept(other,second,slot)).status)).containsExactlyInAnyOrder(200,409);
+            db.update("UPDATE bookings SET created_at=UTC_TIMESTAMP()-INTERVAL 16 MINUTE,expires_at=UTC_TIMESTAMP()-INTERVAL 1 MINUTE WHERE slot_id=?",slot);
+            assertThat(num("SELECT COUNT(*) FROM service_requests WHERE booking_id IS NOT NULL AND ref IN (?,?)",first,second)).isOne();
+            var winner=db.queryForObject("SELECT ref FROM service_requests WHERE booking_id IS NOT NULL AND ref IN (?,?)",String.class,first,second);
+            assertThat(call(vendor,get("/api/v1/vendor/requests?reference="+winner),null).body.get(0).path("status").asText()).isEqualTo("EXPIRED");
+        }
+        @Test void quoteDeadlineAndReject()throws Exception{
+            long slot=slot(vendor);String ref=requestFor(buyer);offer(ref,slot);
+            db.update("UPDATE service_requests SET expires=UTC_TIMESTAMP() WHERE ref=?",ref);
+            assertThat(accept(buyer,ref,slot).status).isEqualTo(409);
+            var next=requestFor(buyer);
+            assertThat(call(vendor,post("/api/v1/vendor/requests/"+next+"/decision"),
+                Map.of("action","REJECT","reason","Parts unavailable","version",1)).status).isEqualTo(200);
+            assertThat(accept(buyer,next,slot).status).isEqualTo(409);
+        }
+
         static final String SERVICES="/api/v1/vendor/services", SLOTS="/api/v1/vendor/service-slots";
         final Instant start=Instant.now().plus(Duration.ofDays(3)).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
         Map<String,Object> input(boolean active) {

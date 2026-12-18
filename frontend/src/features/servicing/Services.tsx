@@ -1,3 +1,4 @@
+import {CustomForm} from './Requests'
 import { DemoNotice,useCheckout } from '@/features/payment/Status'
 import { Reviews } from '@/features/community/Community'
 import { useState } from 'react'
@@ -30,7 +31,7 @@ function Summary({item}:{item:Item}){
 }
 export function Services({area='public'}:{area?:'public'|'vendor'|'admin'}){
   const {user,token}=useAuth()
-  const [category,setCategory]=useState('')
+  const [category,setCategory]=useState(new URLSearchParams(location.search).get('category')==='OTHER'?'OTHER':'')
   const [city,setCity]=useState('')
   const [page,setPage]=useState(0)
   const prefix=area==='public'?'':'/'+area
@@ -46,10 +47,11 @@ export function Services({area='public'}:{area?:'public'|'vendor'|'admin'}){
       <label>City<input className={field} maxLength={100} placeholder="All cities" value={city} onChange={e=>{setCity(e.target.value);setPage(0)}}/></label>
       <label>Category<select className={field} value={category} onChange={e=>{setCategory(e.target.value);setPage(0)}}><option value="">All categories</option><Categories/></select></label>
     </div>
+    {area==='public'&&category==='OTHER'&&<CustomForm/>}
     {list.isPending && <p role="status">Loading services…</p>}
     {list.error && <ErrorText error={list.error}/>}
     {list.data && <>
-      {!list.data.items.length && <p className={panel}>No services match this view.</p>}
+      {!list.data.items.length && !(category==='OTHER'&&area==='public') && <p className={panel}>No services match this view.</p>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{list.data.items.map(item=>
         <article key={item.id} className={panel+' flex min-w-0 flex-col justify-between gap-5'}>
           <Summary item={item}/>

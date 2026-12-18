@@ -49,7 +49,7 @@ class SecurityConfiguration {
                         })))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
                 .authorizeHttpRequests(routes -> {
-                    routes.requestMatchers(HttpMethod.GET,"/api/v1/checkout","/api/v1/health","/actuator/health").permitAll();
+                    routes.requestMatchers(HttpMethod.GET,"/api/v1/workshops","/api/v1/checkout","/api/v1/health","/actuator/health").permitAll();
                     if (docs) routes.requestMatchers(HttpMethod.GET,"/v3/api-docs","/v3/api-docs/**","/swagger-ui.html","/swagger-ui/**").permitAll();
                     routes.requestMatchers(HttpMethod.POST,"/api/v1/auth/register","/api/v1/auth/register/vendor","/api/v1/auth/login","/api/v1/auth/forgot-password","/api/v1/auth/reset-password","/api/v1/auth/verify","/api/v1/auth/resend").permitAll();
                     routes.requestMatchers(HttpMethod.POST,"/api/v1/me/password").authenticated();
@@ -75,6 +75,9 @@ class SecurityConfiguration {
                     routes.requestMatchers(HttpMethod.POST,"/api/v1/webhooks/razorpay").permitAll();
                     routes.requestMatchers(HttpMethod.GET,"/api/v1/me/payments").hasRole("CUSTOMER");
                     routes.requestMatchers("/api/v1/admin/payments","/api/v1/admin/payment-cases","/api/v1/admin/payment-cases/**").hasRole("ADMIN");
+                    routes.requestMatchers("/api/v1/me/refunds","/api/v1/me/requests/**").hasRole("CUSTOMER");
+                    routes.requestMatchers("/api/v1/vendor/requests/**","/api/v1/vendor/request-options").hasRole("VENDOR");
+                    routes.requestMatchers("/api/v1/admin/refunds/**","/api/v1/admin/requests/**").hasRole("ADMIN");
                     routes.anyRequest().denyAll();
                 }).build();
     }
