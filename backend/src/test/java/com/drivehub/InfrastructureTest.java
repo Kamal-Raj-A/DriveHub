@@ -430,6 +430,33 @@ class InfrastructureTest {
         assertThat(sql.queryForObject("SELECT COUNT(*) FROM account_challenges WHERE email=?",Long.class,email)).isZero();
     }
 
+    @Test void vendorDecisionsReachTheApplicantOnce() throws Exception {
+        String operator="decisions@example.invalid";
+        assertThat(verifyCode(operator,signup(operator))).isEqualTo(204);
+        sql.update("INSERT INTO user_roles VALUES (?, 'ADMIN')",accountId(operator));
+        String admin=login(operator);
+        for(String decision:java.util.List.of("APPROVED","REJECTED")){
+            String email="applicant-"+decision.toLowerCase(java.util.Locale.ROOT)+"@example.invalid";
+            vendor(email,false);
+            long owner=accountId(email);
+            Long id=sql.queryForObject("SELECT id FROM vendors WHERE owner_user_id=?",Long.class,owner);
+            for(int i=0;i<2;i++){
+                carCall(org.springframework.http.HttpMethod.PUT,"/admin/vendors/"+id+"/decision",admin,
+                        java.util.Map.of("decision",decision,"reason","Fixture review"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.approvalStatus").value(decision));
+            }
+            assertThat(delivered(email,"Vendor application decision").contains(decision)).isTrue();
+            assertThat(sql.queryForObject("SELECT COUNT(*) FROM notifications WHERE recipient_user_id=? AND event_key=?",
+                    Long.class,owner,"vendor:"+id)).isOne();
+            int count=0;
+            for(var m:mailbox("messages?limit=100").path("messages")){
+                if(m.path("Subject").asText().endsWith("Vendor application decision")
+                        && email.equals(m.path("To").path(0).path("Address").asText()))count++;
+            }
+            assertThat(count).isOne();
+        }
+    }
+
     @Test void operatorAndVendorRecoveryKeepTheirRoles() throws Exception {
         for(String role:java.util.List.of("VENDOR","ADMIN")){
             String email="recovery-"+role.toLowerCase(java.util.Locale.ROOT)+"@example.invalid";

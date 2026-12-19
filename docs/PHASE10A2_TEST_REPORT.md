@@ -39,3 +39,33 @@ External SMTP, provider orders, real hosted checkout, webhook delivery, Azure re
 ## Subsequent mail verification
 
 The [progress record](PROGRESS.md#transactional-email--local-review) covers the subsequent SMTP changes, test counts and delivery boundaries. The 61-test result above describes the original customer-experience checkpoint.
+
+## Restricted Gmail delivery
+
+The local review backend running the mail implementation from `5cfd26f` used authenticated Gmail SMTP on port 587 with mandatory STARTTLS and one permitted recipient. The owner initiated recovery and confirmed delivery in the actual Gmail inbox. The backend records acceptance only after the SMTP send returns successfully.
+
+| Redacted event | Count in the reviewed Gmail session |
+|---|---:|
+| Reset link accepted | 1 |
+| Password reset confirmation accepted | 1 |
+| Authentication failures | 0 |
+| Other delivery failures | 0 |
+
+This verifies the Gmail transport and inbox delivery during recovery. The owner did not separately identify the arrival of each message. No registration OTP or business email acceptance appeared in this session. No recipient, credential, OTP, reset link or raw log is included here.
+
+### Workflow coverage
+
+| Workflow | Trigger and recipient | Evidence |
+|---|---|---|
+| Registration and resend | New customer, vendor applicant or authorized new administrator receives a six-digit code. Resend is available while verification is pending. | Mailpit and browser checks. Gmail OTP delivery still unverified. |
+| Forgot password | An eligible account receives a single-use reset link with a 15-minute default expiry. There is no numeric reset OTP. | Gmail acceptance and role-based recovery tests. |
+| Reset confirmation | After a committed password reset, the account receives a security notice. | Gmail acceptance and Mailpit tests. |
+| Booking confirmation | The customer receives confirmation for a rental or service appointment after verified capture. | Payment integration tests use a mock mail sender. |
+| Booking cancellation | A committed cancellation sends a customer notice. Expiry is a separate state. | Repeated cancellation tested with a mock sender. |
+| Payment confirmation | One customer email combines booking and applied payment, including the INR amount and Test Mode disclosure. Unapplied or late captures do not trigger success mail. | Replay tests and capture-path review. |
+| Custom service quotation | The workshop receives the request. The customer receives the quotation amount and request link. | Mock sender verified recipients, amount, request link and subsequent service payment confirmation. |
+| Vendor approval and rejection | The applicant receives the decision status. Repeating the same decision returns the existing result. | Mailpit captured one message per applicant after each decision was submitted twice. |
+
+The targeted Maven verification passed 57 tests with no failures, errors or skips. This comprised 18 infrastructure tests, four mail tests and 35 payment integration tests. The payment suite uses simulated gateway evidence and a mock mail sender. Fifty signed webhook deliveries produced one applied payment and one confirmation notice. Fifty competing appointment requests produced one active claim. The automated checks did not contact Gmail.
+
+The restriction filters outbound email only. In-app notifications still commit. Suppressed messages are not queued for later release. See the [Azure rollout checks](CLOUD_DEPLOYMENT.md#enabling-transactional-email-for-all-roles).

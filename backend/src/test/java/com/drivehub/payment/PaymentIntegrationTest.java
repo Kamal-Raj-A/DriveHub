@@ -308,6 +308,24 @@ class PaymentIntegrationTest {
             ready();send("custom"+booking,"payment.captured",capture());
             assertThat(state()).isEqualTo("CONFIRMED");
             assertThat(call(buyer,get("/api/v1/me/requests?reference="+ref),null).body.get(0).path("status").asText()).isEqualTo("BOOKED");
+            var messages=org.mockito.ArgumentCaptor.forClass(org.springframework.mail.javamail.MimeMessagePreparator.class);
+            verify(mail,timeout(5000).times(3)).send(messages.capture());
+            var subjects=new ArrayList<String>();
+            for(var prepare:messages.getAllValues()){
+                var message=new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new Properties()));
+                prepare.prepare(message);
+                String subject=message.getSubject();
+                subjects.add(subject);
+                long recipient=subject.endsWith("Account update") ? vendor.id : buyer.id;
+                String address=db.queryForObject("SELECT email_normalized FROM users WHERE id=?",String.class,recipient);
+                assertThat(message.getAllRecipients()).hasSize(1);
+                assertThat(message.getAllRecipients()[0].toString()).isEqualTo(address);
+                String plain=((jakarta.mail.Multipart)message.getContent()).getBodyPart(0).getContent().toString();
+                if(subject.endsWith("quotation is ready"))assertThat(plain).contains("INR 250.00","/me/requests?ref="+ref);
+                if(subject.endsWith("confirmed"))assertThat(plain).contains("Booking #"+booking,"Test Mode","INR 250.00","No real money");
+            }
+            assertThat(subjects).containsExactlyInAnyOrder("DriveHub – Account update",
+                    "DriveHub – Your service quotation is ready","DriveHub – Service appointment confirmed");
         }
         @Test void quoteContentionAndExpiry()throws Exception{
             long slot=slot(vendor);

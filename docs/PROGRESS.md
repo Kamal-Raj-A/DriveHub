@@ -200,7 +200,7 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] E–F · 7e1b51a added V8–V9, workshop quotation acceptance, test PDF receipts and simulated refunds.
 - [x] G · 61/61 backend tests including the three contention experiments. Clean frontend installation, lint, TypeScript, build and dependency checks passed. V6 demo data upgraded in an isolated copy.
 - [x] H · Corrected form submit buttons, digit entry, mobile wrapping and sign-in confirmation. Verified all three roles with Chrome, Mailpit capture, test receipt download, cancellation and simulated completion. Five isolated services healthy. See the [verification record](PHASE10A2_TEST_REPORT.md).
-- [ ] Owner review, manual Test Mode checkout, publication approval and branch CI. Refresh release image scans before hosting. External email delivery, HTTPS webhook proof and Phase 10B require separate approval.
+- [ ] Owner review, manual Test Mode checkout, publication approval and branch CI. Refresh release image scans before hosting. General email delivery, HTTPS webhook proof and Phase 10B require separate approval.
 
 ## Transactional email · local review
 
@@ -209,4 +209,6 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Verified rental and service contention (1/100 and 1/50 successful). Fifty signed event deliveries resulted in one payment and one confirmation. Verified cancellation and capture replay against a mock sender. Transport failure tests used doubles.
 - [x] Infrastructure tests delivered multipart messages to disposable Mailpit and covered customer, vendor and administrator recovery. ESLint, TypeScript, production build, AMD64 application images and Compose validation passed.
 - [x] Five isolated services healthy. Chrome verified registration, masked recipient, disabled resend during cooldown, backspace, arrow keys, invalid and pasted codes, verification, reset and sign-in. Checked 1366, 390 and 360 pixel layouts. Four messages were accepted by the local catcher during this browser flow.
-- [ ] Gmail credentials, owner-initiated registration, provider acceptance and personal inbox confirmation remain separate checks. No hosted delivery, publication or cloud deployment performed.
+- [x] [Restricted Gmail review](PHASE10A2_TEST_REPORT.md#restricted-gmail-delivery) confirmed actual inbox receipt during password recovery. Gmail accepted one reset-link message and one reset confirmation. The backend retained the single-recipient restriction.
+- [x] Targeted verification passed 57/57 tests, including vendor decision replay in Mailpit and recipient and amount checks for custom quotations and service confirmations with a mock sender.
+- [ ] Verify registration OTP and business notifications separately with approved inboxes before general delivery. No Azure rollout or publication of these changes.
