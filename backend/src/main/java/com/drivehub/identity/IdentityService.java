@@ -24,11 +24,11 @@ public class IdentityService {
     private final JwtEncoder encoder;
     private final IdentityMapper mapper;
     private final Tokens tokens;
-    private final org.springframework.jdbc.core.JdbcTemplate notices;
+    private final com.drivehub.notification.Delivery notices;
     private final String dummyHash;
 
     IdentityService(Recovery recovery, Accounts accounts, Applications applications, PasswordEncoder passwords,
-                    JwtEncoder encoder, IdentityMapper mapper, Tokens tokens, org.springframework.jdbc.core.JdbcTemplate notices) {
+                    JwtEncoder encoder, IdentityMapper mapper, Tokens tokens, com.drivehub.notification.Delivery notices) {
         this.recovery=recovery; this.notices=notices;
         this.accounts = accounts;
         this.applications = applications;
@@ -135,8 +135,7 @@ public class IdentityService {
         v.decisionReason = decision.reason().strip();
         v.decidedBy = admin;
         v.decidedAt = Instant.now();
-        notices.update("INSERT INTO notifications(recipient_user_id,event_key,message,destination,created_at) VALUES(?,?,?,'/customer',UTC_TIMESTAMP(6))",
-                v.ownerUserId,"vendor:"+id,"Vendor application · "+v.approvalStatus);
+        notices.notify(v.ownerUserId,"vendor:"+id,"Vendor application · "+v.approvalStatus,"/customer");
         if ("APPROVED".equals(v.approvalStatus)) accounts.findById(v.ownerUserId).orElseThrow().roles.add(Role.VENDOR);
         return view(v);
     }

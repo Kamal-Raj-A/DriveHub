@@ -182,7 +182,7 @@ The development profile exposes generated OpenAPI at `/v3/api-docs` and Swagger 
 
 ## Account security, workshops and aftercare
 
-All paths below use /api/v1. Registration now requires email verification before sign-in. Correct credentials for a PENDING account return 403 VERIFY_EMAIL. No token is issued by registration, verification or recovery.
+All paths below use /api/v1. Registration now requires email verification before sign-in. Correct credentials for a PENDING account return 403 VERIFY_EMAIL. No token is issued by registration, verification or recovery. A 201 or 204 acknowledges the local change. Mail is asynchronous, so these responses do not establish SMTP acceptance. The recovery response is uniform regardless of eligibility or transport failure.
 
 | Method and path | Caller and contract |
 |---|---|

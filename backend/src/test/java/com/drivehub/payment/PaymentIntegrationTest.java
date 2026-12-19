@@ -47,6 +47,34 @@ class PaymentIntegrationTest {
         p.add("drivehub.payments.sweep-ms",()->3600000);
     }
     @MockitoBean PaymentGateway gateway;
+    @MockitoBean org.springframework.mail.javamail.JavaMailSender mail;
+
+    @Test void cancellationAndPaymentEachSendOnceDespiteReplay() throws Exception {
+        ready();
+        for(int i=0;i<2;i++)assertThat(send("mail"+booking,"payment.captured",capture())).isEqualTo(204);
+        for(int i=0;i<2;i++)assertThat(call(buyer,put(url()+"/cancellation"),null).status).isEqualTo(200);
+        var messages=org.mockito.ArgumentCaptor.forClass(org.springframework.mail.javamail.MimeMessagePreparator.class);
+        verify(mail,timeout(5000).times(2)).send(messages.capture());
+        var subjects=new java.util.HashSet<String>();
+        for(var prepare:messages.getAllValues()){
+            var message=new jakarta.mail.internet.MimeMessage(jakarta.mail.Session.getInstance(new Properties()));
+            prepare.prepare(message);
+            subjects.add(message.getSubject());
+            String plain=((jakarta.mail.Multipart)message.getContent()).getBodyPart(0).getContent().toString();
+            assertThat(plain).contains("Booking #"+booking);
+            if(message.getSubject().endsWith("confirmed"))assertThat(plain).contains("Test Mode","No real money");
+        }
+        assertThat(subjects).containsExactlyInAnyOrder("DriveHub – Rental confirmed","DriveHub – Rental cancelled");
+    }
+
+    @Test void smtpFailureCannotReverseCapture() throws Exception {
+        doThrow(new org.springframework.mail.MailAuthenticationException("fixture"))
+                .when(mail).send(any(org.springframework.mail.javamail.MimeMessagePreparator.class));
+        ready();
+        assertThat(send("failed-mail"+booking,"payment.captured",capture())).isEqualTo(204);
+        verify(mail,timeout(5000)).send(any(org.springframework.mail.javamail.MimeMessagePreparator.class));
+        assertThat(state()).isEqualTo("CONFIRMED");
+    }
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
     @Autowired MockMvc mvc;
@@ -630,6 +658,7 @@ class PaymentIntegrationTest {
         try {
             assertThat(send(event,"payment.captured",capture())).isGreaterThanOrEqualTo(500);
             assertThat(state()).isEqualTo("PENDING");
+            verifyNoInteractions(mail);
             assertThat(num("SELECT COUNT(*) FROM payments WHERE provider_payment_id=?",payment)).isZero();
             assertThat(num("SELECT COUNT(*) FROM webhook_inbox WHERE event_id=?",event)).isZero();
         } finally {db.execute("DROP TRIGGER stop_notice");}

@@ -2,7 +2,7 @@
 
 DriveHub connects customers with independent rental fleets and service workshops. Its Java and React application uses MySQL transactions to prevent double-booking and verifies Razorpay captures on the server before confirming a reservation.
 
-**Local Phase 10A.2** · [61 backend tests and browser verification](docs/PHASE10A2_TEST_REPORT.md) on top of the published 52-test baseline at add25b8. The [earlier workflow](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) covered 48 tests. New code awaits publication approval and remote CI. Review the [security assessment](docs/SECURITY.md) before hosting. Public deployment and provider-delivered webhook verification remain pending.
+**Local Phase 10A.2** · [customer experience verification](docs/PHASE10A2_TEST_REPORT.md) and [transactional email checks](docs/PROGRESS.md#transactional-email--local-review) on top of the published 52-test baseline at add25b8. The [earlier workflow](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) covered 48 tests. New code awaits publication approval and remote CI. Review the [security assessment](docs/SECURITY.md) before hosting. Public deployment and provider-delivered webhook verification remain pending.
 
 New accounts use [email verification and password recovery](docs/AUTHENTICATION_RECOVERY.md). Explore Services → OTHER opens [workshop quotations](docs/CUSTOM_SERVICE_REQUESTS.md). Payment history provides PDF test receipts and simulated refund tracking. About and Contact provide demo guidance and support.
 
@@ -129,6 +129,8 @@ The [booking test report](docs/BOOKING_TEST_REPORT.md) includes the reproducible
 4. Make a new Test Mode payment against that staging instance. With browser verification blocked and provider polling deferred, verify HTTP 204 at ingress and a matching provider delivery. Compare the booking, applied payment and confirmation notice in DriveHub. Re-deliver an event if offered and verify that the counts stay at one. [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate-test/)
 
 ## Sign in and test the three roles
+
+Mailpit is the default local inbox. For a private test with a real address follow [Gmail SMTP setup](docs/AUTHENTICATION_RECOVERY.md#private-gmail-setup). Both modes use HTML and plain text. SMTP requires authenticated STARTTLS and never falls back to the local catcher.
 
 - Open [customer registration](http://127.0.0.1:5173/register) to create a CUSTOMER. Enter the latest code from [local Mailpit](http://127.0.0.1:8025/) and sign in. Open [sign in](http://127.0.0.1:5173/login) after signing out or reloading the page.
 - Open [vendor registration](http://127.0.0.1:5173/register/vendor) in another browser session. Verify the email, then sign in. The business application starts PENDING. An admin can review it under Pending vendor applications. After approval choose **Check approval** on the applicant's screen, or sign in again. The vendor retains customer access.

@@ -38,10 +38,15 @@ class InfrastructureTest {
     static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.4.7-alpine"))
             .withExposedPorts(6379);
 
+    @Container
+    static final GenericContainer<?> MAILPIT = new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.27.8"))
+            .withExposedPorts(1025,8025);
+
     @DynamicPropertySource
     static void services(DynamicPropertyRegistry properties) {
         byte[] signingKey = new byte[32];
         new java.security.SecureRandom().nextBytes(signingKey);
+        properties.add("drivehub.test-mail-port", () -> MAILPIT.getMappedPort(1025));
         properties.add("JWT_SIGNING_SECRET", () -> java.util.Base64.getEncoder().encodeToString(signingKey));
         properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
         properties.add("spring.datasource.username", MYSQL::getUsername);
@@ -392,17 +397,57 @@ class InfrastructureTest {
         carCall(read,"/cars/"+id,null,null).andExpect(status().isNotFound());
     }
 
-    @org.springframework.test.context.bean.override.mockito.MockitoBean
-    org.springframework.mail.javamail.JavaMailSender mail;
-    private String delivered(String email,String subject) {
-        var messages=org.mockito.ArgumentCaptor.forClass(org.springframework.mail.SimpleMailMessage.class);
-        org.mockito.Mockito.verify(mail,org.mockito.Mockito.timeout(4000).atLeastOnce()).send(messages.capture());
-        return messages.getAllValues().stream().filter(m->subject.equals(m.getSubject())&&email.equals(m.getTo()[0]))
-                .reduce((a,b)->b).orElseThrow().getText();
+    private final java.util.Set<String> seen = new java.util.HashSet<>();
+    private tools.jackson.databind.JsonNode mailbox(String path) throws Exception {
+        var uri=java.net.URI.create("http://127.0.0.1:"+MAILPIT.getMappedPort(8025)+"/api/v1/"+path);
+        var connection=uri.toURL().openConnection();
+        connection.setConnectTimeout(2000);
+        connection.setReadTimeout(2000);
+        try(var in=connection.getInputStream()){return json.readTree(in);}
     }
+    private String delivered(String email,String subject) throws Exception {
+        for(int attempt=0;attempt<60;attempt++){
+            for(var m:mailbox("messages?limit=100").path("messages")){
+                if(!m.path("Subject").asText().equals("DriveHub – "+subject)
+                        || !email.equals(m.path("To").path(0).path("Address").asText())) continue;
+                String id=m.path("ID").asText();
+                if(!seen.add(id))continue;
+                var body=mailbox("message/"+id);
+                assertThat(body.path("HTML").asText().contains("DriveHub")).isTrue();
+                assertThat(body.path("Text").asText().contains("Support:")).isTrue();
+                return body.path("Text").asText();
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Expected isolated SMTP message was missing");
+    }
+
+    @Test void cooldownRetainsOriginalCodeAndVerificationSendsNotice() throws Exception {
+        String email="cooldown@example.invalid",code=signup(email);
+        postJson("/auth/resend",java.util.Map.of("email",email)).andExpect(status().isNoContent());
+        assertThat(verifyCode(email,code)).isEqualTo(204);
+        delivered(email,"Email verified");
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM account_challenges WHERE email=?",Long.class,email)).isZero();
+    }
+
+    @Test void operatorAndVendorRecoveryKeepTheirRoles() throws Exception {
+        for(String role:java.util.List.of("VENDOR","ADMIN")){
+            String email="recovery-"+role.toLowerCase(java.util.Locale.ROOT)+"@example.invalid";
+            if(role.equals("VENDOR")) vendor(email,true);
+            else {
+                assertThat(verifyCode(email,signup(email))).isEqualTo(204);
+                sql.update("INSERT INTO user_roles VALUES (?, 'ADMIN')",accountId(email));
+            }
+            postJson("/auth/reset-password",resetBody(email)).andExpect(status().isNoContent());
+            delivered(email,"Password reset");
+            postJson("/auth/login",java.util.Map.of("email",email,"password",password+"X"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.user.roles",org.hamcrest.Matchers.hasItem(role)));
+        }
+    }
+
     private String signup(String email)throws Exception{
         postJson("/auth/register",java.util.Map.of("email",email,"displayName","Security","password",password)).andExpect(status().isCreated());
-        return delivered(email,"Verify your DriveHub email").split(" is ")[1].substring(0,6);
+        return delivered(email,"Verify your email address").split(" is ")[1].substring(0,6);
     }
     private int verifyCode(String email,String code)throws Exception{
         return postJson("/auth/verify",java.util.Map.of("email",email,"code",code)).andReturn().getResponse().getStatus();
@@ -423,9 +468,9 @@ class InfrastructureTest {
         for(int i=0;i<5;i++)assertThat(verifyCode(email,code.equals("000000")?"111111":"000000")).isEqualTo(400);
         assertThat(verifyCode(email,code)).isEqualTo(400);
         sql.update("UPDATE account_challenges SET issued_at=UTC_TIMESTAMP()-INTERVAL 2 MINUTE WHERE email=?",email);
-        org.mockito.Mockito.clearInvocations(mail);
+
         postJson("/auth/resend",java.util.Map.of("email",email)).andExpect(status().isNoContent());
-        String next=delivered(email,"Verify your DriveHub email").split(" is ")[1].substring(0,6);
+        String next=delivered(email,"Verify your email address").split(" is ")[1].substring(0,6);
         assertThat(verifyCode(email,code)).isEqualTo(400);
         sql.update("UPDATE account_challenges SET expires_at=UTC_TIMESTAMP() WHERE email=?",email);
         assertThat(verifyCode(email,next)).isEqualTo(400);
@@ -433,9 +478,9 @@ class InfrastructureTest {
         postJson("/auth/resend",java.util.Map.of("email",email)).andExpect(status().isTooManyRequests());
     }
     private java.util.Map<String,String> resetBody(String email)throws Exception{
-        org.mockito.Mockito.clearInvocations(mail);
+
         postJson("/auth/forgot-password",java.util.Map.of("email",email)).andExpect(status().isOk());
-        String token=delivered(email,"Reset your DriveHub password").split("#")[1].substring(0,43);
+        String token=delivered(email,"Reset your password").split("#")[1].substring(0,43);
         return java.util.Map.of("token",token,"password",password+"X","confirm",password+"X");
     }
     @Test void resetRaceAndSessionRevocation()throws Exception{

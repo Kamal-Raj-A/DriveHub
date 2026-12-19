@@ -74,3 +74,7 @@ Hibernate JDBC diagnostics can include rejected values in duplicate-key messages
 [Account security](AUTHENTICATION_RECOVERY.md) adds email-bound challenges, per-account and peer throttling, and a persisted version check for bearer tokens. Changing or resetting the password invalidates outstanding sessions. Normal logout still clears only the local session. Protect the signing key since the application also uses it with a distinct challenge prefix. Keep mail bodies, fragments, credentials, request payloads and the local catcher out of telemetry.
 
 Only explicitly configured Test Mode keys can be used. Checkout availability reports configuration only. Verify capture evidence server-side for all three reservation paths. Payment-case simulation sends no funds. A receipt requires an applied payment and booking ownership. Never publish receipts, demo login files or inbox captures. See [current verification and limits](PHASE10A2_TEST_REPORT.md). Historical container scans apply to their original images.
+
+## Transactional email
+
+Use [private SMTP configuration](AUTHENTICATION_RECOVERY.md#private-gmail-setup). Restrict access to backend environment files and the Docker daemon. Do not collect message bodies, mail debug traces, SMTP credentials or recovery URLs. Test with a single allowed mailbox. Revoke exposed credentials and check sender quotas before public use.

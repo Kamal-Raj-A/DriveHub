@@ -35,3 +35,7 @@ Headless Chrome exercised the actual loopback React/Nginx and Spring application
 ## Limits
 
 External SMTP, provider orders, real hosted checkout, webhook delivery, Azure resources and GitHub publication were outside this run. Provider operations in tests used deterministic fixtures. SMTP has no durable retry queue. The current PDF body substitutes unsupported non-ASCII characters. A future email editing feature must follow the [verification policy](AUTHENTICATION_RECOVERY.md). Review native ARM findings separately. Recheck exact release images, trusted ingress limits and mail delivery before public use.
+
+## Subsequent mail verification
+
+The [progress record](PROGRESS.md#transactional-email--local-review) covers the subsequent SMTP changes, test counts and delivery boundaries. The 61-test result above describes the original customer-experience checkpoint.

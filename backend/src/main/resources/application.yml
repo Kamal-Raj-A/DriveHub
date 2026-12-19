@@ -1,16 +1,4 @@
 spring:
-  mail:
-    host: ${SMTP_HOST:127.0.0.1}
-    port: ${SMTP_PORT:1025}
-    username: ${SMTP_USERNAME:}
-    password: ${SMTP_PASSWORD:}
-    properties:
-      mail.smtp.auth: ${SMTP_AUTH:false}
-      mail.smtp.starttls.enable: ${SMTP_TLS:false}
-      mail.smtp.starttls.required: ${SMTP_TLS:false}
-      mail.smtp.connectiontimeout: 4000
-      mail.smtp.timeout: 5000
-      mail.smtp.writetimeout: 5000
   application:
     name: drivehub
   config:

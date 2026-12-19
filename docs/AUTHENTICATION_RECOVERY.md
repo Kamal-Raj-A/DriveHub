@@ -1,8 +1,39 @@
 # Account verification and recovery
 
-## Local email
+## Mailpit and Gmail SMTP
 
-Start `docker compose up -d --wait mysql redis mailpit` before the development API. Spring Boot Mail connects to 127.0.0.1 port 1025 without credentials. Open [Mailpit](http://127.0.0.1:8025/) to read synthetic mail, including addresses ending in example.invalid. For a containerized API on the same network use SMTP_HOST=mailpit. Keep the inbox private. Anyone with access can read active recovery links. Never forward mail, share the inbox or capture codes in screenshots.
+The default MAIL_MODE is MAILPIT. Start `docker compose up -d --wait mysql redis mailpit` before running the development API. Open [Mailpit](http://127.0.0.1:8025/) for synthetic messages. Keep it private. Anyone with inbox access can read active recovery secrets. Use MAIL_HOST=127.0.0.1 and MAIL_PORT=1025 from the host, or MAIL_HOST=mailpit on the container network. This transport accepts only local endpoints and never uses SMTP credentials.
+
+### Private Gmail setup
+
+1. Use an account you control. Turn on [Google 2-Step Verification](https://support.google.com/accounts/answer/185833?hl=en). Create an [App Password](https://myaccount.google.com/apppasswords) for DriveHub if permitted by your account policy. Never use the normal Google password.
+2. Store settings in a private backend environment file outside tracked files. For a host-run backend the ignored root .env is already imported. For Compose pass a restricted backend environment file to the approved deployment command. The isolated desktop review uses its own ignored override. Keep mail values out of Vite, screenshots, terminal history and shared logs.
+3. Use the following [Gmail submission settings](https://developers.google.com/workspace/gmail/imap/imap-smtp). Enter the full Gmail address as MAIL_USERNAME and MAIL_FROM. Enter the App Password without display spaces in MAIL_PASSWORD. Set MAIL_ALLOWED_RECIPIENT to one inbox you control for private testing. An empty allowlist setting permits ordinary transactional mail to all recipients, so review this explicitly before hosting.
+
+```dotenv
+MAIL_MODE=SMTP
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM=
+MAIL_FROM_NAME=DriveHub
+MAIL_ALLOWED_RECIPIENT=
+MAIL_SMTP_AUTH=true
+MAIL_STARTTLS_ENABLE=true
+MAIL_STARTTLS_REQUIRED=true
+```
+
+4. Restart the host API or recreate just the backend container with its updated environment. A container restart alone retains old variables. Never print expanded Compose configuration. Keep FRONTEND_URL set to the exact browser origin for recovery links.
+5. Register a fresh address matching the allowed recipient. Check the backend for the fixed acceptance event for verification, check the inbox and spam folder, then enter the code on the verification page. Confirm receipt separately. SMTP acceptance alone does not establish delivery. If authentication fails, check account eligibility and the App Password. If the connection fails, check outbound port 587, DNS and the trust chain. Never disable certificate checks. After correcting settings request a new code when the countdown expires. Revoke unused App Passwords.
+
+The [Spring mail integration](https://docs.spring.io/spring-boot/reference/io/email.html) uses JavaMailSender with a five-second connect timeout and ten-second read and write timeouts. SMTP requires authentication, STARTTLS and server identity checks against JVM trust roots. No trust-all option or fallback is configured. Other authenticated STARTTLS submission providers can supply their own host, port and approved sender. Legacy SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_AUTH and SMTP_TLS remain fallback setting names. Explicitly select SMTP for remote delivery.
+
+### Transactional messages
+
+Both alternatives in each UTF-8 message carry the same action. Emails are dispatched asynchronously only after commit. The booking transition and applied Test Mode payment share one confirmation. The unique booking/status notice, locked payment transition, scoped quotation revision and single vendor decision guard against duplicate effects. Only actual cancellations trigger cancellation mail. Registration and recovery use separate challenge purposes and do not send passwords.
+
+Provider failures leave account, booking, payment and inbox state intact. Sanitized logs record acceptance, authentication failure or a general failure. The client reports a request, never an assurance of delivery. Resend requests can replace undelivered codes after the cooldown. There is no durable mail spool or automatic retry of ambiguous submissions. The test profile ignores remote SMTP credentials and uses isolated loopback transport or test doubles.
 
 ## Registration and sign-in
 

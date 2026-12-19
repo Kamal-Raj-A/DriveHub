@@ -14,7 +14,9 @@ public class RentalLifecycle {
     private final Clock clock;
     private final com.drivehub.servicing.ServiceBay bay;
     private final com.drivehub.payment.PaymentCases paymentCases;
-    RentalLifecycle(JdbcClient jdbc, BookingQueries queries, Clock clock, com.drivehub.payment.PaymentCases paymentCases, com.drivehub.servicing.ServiceBay bay) {
+    private final com.drivehub.notification.Delivery delivery;
+    RentalLifecycle(com.drivehub.notification.Delivery delivery, JdbcClient jdbc, BookingQueries queries, Clock clock, com.drivehub.payment.PaymentCases paymentCases, com.drivehub.servicing.ServiceBay bay) {
+        this.delivery=delivery;
         this.bay=bay;
         this.jdbc = jdbc;
         this.queries = queries;
@@ -73,6 +75,7 @@ public class RentalLifecycle {
         jdbc.sql("DELETE FROM car_days WHERE booking_id=?").param(id).update();
         jdbc.sql("DELETE FROM slot_claims WHERE booking_id=?").param(id).update();
         recordTransition(id);
+        if(state==Status.CANCELLED) delivery.booking(id,false);
     }
 
     void recordTransition(long bookingId) {
@@ -113,6 +116,7 @@ public class RentalLifecycle {
                 """).param(id).update();
         if(updated==1) {
             recordTransition(id);
+            delivery.booking(id,true);
             jdbc.sql("""
                 INSERT INTO notifications(recipient_user_id,event_key,message,destination,created_at)
                 SELECT v.owner_user_id,CONCAT('custom:',q.ref),CONCAT('Custom appointment confirmed · #',q.booking_id),

@@ -131,7 +131,7 @@ The Phase 10A API uses Java 21, Spring Boot 4.2 and Jackson 3. V1–V6 and the R
 
 ## Phase 10A.2 boundaries
 
-Identity checks the persisted security version and email eligibility on authenticated requests. Recovery uses transactional challenges. Notification records commit with the business operation. A Spring transaction listener schedules SMTP only after commit. Mailpit is a local test dependency.
+Identity checks the persisted security version and email eligibility on authenticated requests. Recovery uses transactional challenges. Notification records commit with the business operation. A Spring transaction listener schedules SMTP only after commit. Mailpit is the default local transport. The alternative authenticated SMTP transport requires STARTTLS with certificate and hostname checks. Verification and recovery messages, quotation notices, vendor decisions, booking cancellations and combined booking/payment confirmations use the same [after-commit sender](AUTHENTICATION_RECOVERY.md#transactional-messages).
 
 The booking module owns [versioned quotations](CUSTOM_SERVICE_REQUESTS.md). It loads a page and its options in bulk. Acceptance locks the scoped request before entering the existing workshop and slot reservation path. Payment and expiry operate on the resulting ordinary service booking. Requests derive the linked status without another payment state machine.
 

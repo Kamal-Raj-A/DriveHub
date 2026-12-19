@@ -201,3 +201,12 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] G · 61/61 backend tests including the three contention experiments. Clean frontend installation, lint, TypeScript, build and dependency checks passed. V6 demo data upgraded in an isolated copy.
 - [x] H · Corrected form submit buttons, digit entry, mobile wrapping and sign-in confirmation. Verified all three roles with Chrome, Mailpit capture, test receipt download, cancellation and simulated completion. Five isolated services healthy. See the [verification record](PHASE10A2_TEST_REPORT.md).
 - [ ] Owner review, manual Test Mode checkout, publication approval and branch CI. Refresh release image scans before hosting. External email delivery, HTTPS webhook proof and Phase 10B require separate approval.
+
+## Transactional email · local review
+
+- [x] Preserved 53bafd2 before mail changes. Added explicit MAILPIT and SMTP modes, authenticated STARTTLS, HTML and text alternatives and after-commit notices. No schema changes. See [setup and safeguards](AUTHENTICATION_RECOVERY.md#private-gmail-setup).
+- [x] Maven verify passed 68 tests including 61 previous tests and seven additions. An additional Mailpit sender-default case was added after the full run. All four MailDeliveryTest cases then passed a targeted verify, for 69 distinct passing tests across the two runs.
+- [x] Verified rental and service contention (1/100 and 1/50 successful). Fifty signed event deliveries resulted in one payment and one confirmation. Verified cancellation and capture replay against a mock sender. Transport failure tests used doubles.
+- [x] Infrastructure tests delivered multipart messages to disposable Mailpit and covered customer, vendor and administrator recovery. ESLint, TypeScript, production build, AMD64 application images and Compose validation passed.
+- [x] Five isolated services healthy. Chrome verified registration, masked recipient, disabled resend during cooldown, backspace, arrow keys, invalid and pasted codes, verification, reset and sign-in. Checked 1366, 390 and 360 pixel layouts. Four messages were accepted by the local catcher during this browser flow.
+- [ ] Gmail credentials, owner-initiated registration, provider acceptance and personal inbox confirmation remain separate checks. No hosted delivery, publication or cloud deployment performed.

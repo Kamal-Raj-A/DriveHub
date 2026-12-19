@@ -36,7 +36,10 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
  const verify=mode==='verify',forgot=mode==='forgot-password',change=mode==='security'
  const [reset]=useState(()=>hash.slice(1))
  const [email,setEmail]=useState<string>(state?.email??'')
- const [code,setCode]=useState(''),[wait,setWait]=useState(state?.sent?60:0)
+ const [digits,setDigits]=useState<string[]>(()=>Array(6).fill(''))
+ const code=digits.join('')
+ const [wait,setWait]=useState(state?.sent?60:0)
+ const [requested,setRequested]=useState(false)
  const [busy,setBusy]=useState(false),[done,setDone]=useState(''),[error,setError]=useState('')
  useEffect(()=>{if(hash)window.history.replaceState(window.history.state,'',window.location.pathname)},[hash])
  useEffect(()=>{if(wait){const id=setTimeout(()=>setWait(wait-1),1000);return()=>clearTimeout(id)}},[wait])
@@ -45,14 +48,15 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
   const form=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
   const resend=(e.nativeEvent as SubmitEvent).submitter?.id==='resend'
   if(busy)return
-  setBusy(true);setError('')
+  if(verify&&!resend&&code.length!==6){setError('Enter all six digits.');return}
+  setBusy(true);setError('');setRequested(false)
   try{
    if(verify||forgot){
     if(!email&&!form.email?.trim())throw Error('Enter your email address.')
     if(verify&&!email){setEmail(form.email.trim());setWait(0)}
     await request('/auth/'+(resend?'resend':mode),'POST',{email:email||form.email.trim(),...(verify&&!resend?{code}:{})})
-    if(resend){setWait(60);setCode('');return}
-    setDone(verify?'Email verified. Sign in to continue.':'If an eligible account exists with this email, password reset instructions will be sent.')
+    if(resend){setWait(60);setDigits(Array(6).fill(''));setRequested(true);return}
+    setDone(verify?'Email verified. Sign in to continue.':'If an eligible account exists with this email, check your inbox and spam folder for reset instructions.')
    }else{
     const issue=passwordError(form)
     if(issue)throw Error(issue)
@@ -68,36 +72,47 @@ export function Security({mode}:{mode:'verify'|'forgot-password'|'reset-password
  <h1 className="text-3xl font-bold">{verify?'Verify your email':forgot?'Forgot password?':change?'Change password':'Reset password'}</h1>
  {done?<p role="status">{done}</p>:missing?<p role="alert">Invalid reset link.</p>:<form onSubmit={send} className="grid gap-4">
  {(verify||forgot)&&(!email||forgot)&&<label>Registered email<input className={field} type="email" name="email" autoComplete="email" defaultValue={email} required/></label>}
- {verify&&<>{email&&<p>Code for {email.replace(/^(.).*@/,'$1•••@')} <button type="button" className="text-blue-700" onClick={()=>{setEmail('');setCode('');setWait(0);setError('')}}>Change email</button></p>}
+ {verify&&<>{email&&<p>Code for <span className="break-all">{email.replace(/^(.).*@/,'$1•••@')}</span> <button type="button" className="text-blue-700" onClick={()=>{setEmail('');setDigits(Array(6).fill(''));setWait(0);setRequested(false);setError('')}}>Change email</button></p>}
  <fieldset><legend>Six-digit code</legend>
  <div className="mt-2 grid grid-cols-6 gap-2">{Array.from({length:6},(_,i)=>
   <input key={i} aria-label={'Digit '+(i+1)} autoFocus={!!email&&i===0} inputMode="numeric"
-    autoComplete={i===0?'one-time-code':'off'} className="min-w-0 rounded-lg border border-slate-300 py-3 text-center text-xl focus:outline-blue-600"
-    value={code[i]??''} onFocus={e=>e.target.select()}
+    aria-describedby="code-help" autoComplete={i===0?'one-time-code':'off'} className="min-w-0 rounded-lg border border-slate-300 py-3 text-center text-xl focus:outline-blue-600"
+    value={digits[i]} onFocus={e=>e.target.select()}
     onChange={e=>{
-      const digits=e.target.value.replace(/\D/g,'')
-      const at=Math.min(i,code.length)
-      const next=digits.length>=6?digits.slice(0,6):(code.slice(0,at)+digits+code.slice(at+1)).slice(0,6)
-      setCode(next)
-      if(digits)e.currentTarget.parentElement?.querySelectorAll('input')[Math.min(at+digits.length,5)].focus()
+      const input=e.currentTarget
+      const numbers=input.value.replace(/\D/g,'')
+      if(numbers.length>=6){setDigits(numbers.slice(0,6).split(''));input.parentElement?.querySelectorAll('input')[5].focus();return}
+      const next=[...digits]
+      next[i]=numbers.slice(-1)
+      setDigits(next)
+      if(numbers)input.parentElement?.querySelectorAll('input')[Math.min(i+1,5)].focus()
     }}
     onPaste={e=>{
       e.preventDefault()
-      const digits=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6)
-      setCode(digits)
-      e.currentTarget.parentElement?.querySelectorAll('input')[Math.min(digits.length,5)].focus()
+      const values=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6)
+      if(!values)return
+      const start=values.length===6?0:i
+      setDigits(digits.map((d,k)=>values[k-start]??d))
+      e.currentTarget.parentElement?.querySelectorAll('input')[Math.min(start+values.length,5)].focus()
     }}
     onKeyDown={e=>{
-      if(e.key==='Backspace'&&!code[i]&&i>0){
-        e.preventDefault();setCode(code.slice(0,i-1))
-        e.currentTarget.parentElement?.querySelectorAll('input')[i-1].focus()
+      const inputs=e.currentTarget.parentElement?.querySelectorAll('input')
+      if(e.key==='Backspace'){
+        e.preventDefault()
+        const index=digits[i]?i:Math.max(0,i-1)
+        setDigits(digits.map((d,k)=>k===index?'':d))
+        inputs?.[index].focus()
+      }else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        e.preventDefault()
+        inputs?.[i+(e.key==='ArrowLeft'?-1:1)]?.focus()
       }
     }}/>)}</div></fieldset>
- <p className="text-sm text-slate-600">Use the latest email. Codes expire after 10 minutes.</p></>}
+ <p id="code-help" className="text-sm text-slate-600">Check your inbox and spam folder. Use the latest code within 10 minutes. If it hasn’t arrived, request another when the timer ends.</p>
+ {requested&&<p role="status" className="text-sm text-blue-800">Resend requested. If the address is awaiting verification, check for a new email.</p>}</>}
  {!verify&&!forgot&&<PasswordFields change={change}/>}
  {error&&<p role="alert" className="text-red-700">{error}</p>}
  <Button type="submit" disabled={busy||verify&&code.length!==6}>{busy?'Please wait…':verify?'Verify email':forgot?'Send Reset Link':change?'Update Password':'Reset Password'}</Button>
- {verify&&<button id="resend" formNoValidate disabled={busy||!!wait} className="text-blue-700 disabled:text-slate-500">{wait?'Resend in '+wait+'s':'Send a new code'}</button>}
+ {verify&&<button id="resend" formNoValidate disabled={busy||!!wait} className="text-blue-700 disabled:text-slate-500">{wait?'Request another code in '+wait+'s':'Send a new code'}</button>}
  </form>}
  {mode==='reset-password'&&!done&&<Link className="text-blue-700" to="/forgot-password">Request another reset link</Link>}
  <Link className="text-blue-700" to="/login">Return to login</Link></section>

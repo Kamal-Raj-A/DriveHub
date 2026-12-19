@@ -21,12 +21,11 @@ class Recovery {
     private final PasswordEncoder encoder;
     private final SecureRandom random=new SecureRandom();
     private final SecretKeySpec key;
-    private final String origin;
     private final int otpMinutes,resetMinutes;
     Recovery(JdbcTemplate db,Delivery delivery,PasswordEncoder encoder,
-            @Value("${JWT_SIGNING_SECRET}") String secret,@Value("${FRONTEND_URL:http://127.0.0.1:5173}") String origin,
+            @Value("${JWT_SIGNING_SECRET}") String secret,
             @Value("${OTP_MINUTES:10}") int otpMinutes,@Value("${RESET_MINUTES:15}") int resetMinutes) {
-        this.db=db; this.delivery=delivery; this.encoder=encoder; this.origin=origin;
+        this.db=db; this.delivery=delivery; this.encoder=encoder;
         this.otpMinutes=otpMinutes;this.resetMinutes=resetMinutes;
         this.key=new SecretKeySpec(Base64.getDecoder().decode(secret),"HmacSHA256");
     }
@@ -54,10 +53,7 @@ class Recovery {
         db.update("DELETE FROM account_challenges WHERE user_id=? AND purpose=?",u.id,purpose);
         db.update("INSERT INTO account_challenges(user_id,purpose,email,digest,issued_at,expires_at) VALUES(?,?,?,?,UTC_TIMESTAMP(6),TIMESTAMPADD(MINUTE,?,UTC_TIMESTAMP(6)))",
             u.id,purpose,u.email,hash,otp?otpMinutes:resetMinutes);
-        delivery.mail(u.email,otp?"Verify your DriveHub email":"Reset your DriveHub password",
-            (otp?"Your verification code is "+value+". Valid for "+otpMinutes+" minutes.":
-            "Reset your password within "+resetMinutes+" minutes:\n"+origin+"/reset-password#"+value)
-            +"\nIf you did not request this, ignore this email. Never share this message.");
+        delivery.challenge(u.email,otp,value,otp?otpMinutes:resetMinutes);
     }
     boolean verify(String email,String code) {
         var u=lock(email);
