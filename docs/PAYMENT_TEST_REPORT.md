@@ -63,7 +63,7 @@ Use Java 21, a running Docker engine and the Maven wrapper. From `backend/` in P
 .\mvnw.cmd -B -ntp '-Dtest=PaymentIntegrationTest#fiftyConcurrentDeliveries' test
 ```
 
-Use `./mvnw` on Linux/macOS. The stress case prints `WEBHOOK_STRESS` and fails on any count mismatch. Automated tests run without merchant credentials or external payment requests. From `frontend/` run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. For real provider acceptance, use the [Test Mode payment and webhook walkthrough](../README.md#make-a-razorpay-test-mode-payment).
+Use `./mvnw` on Linux/macOS. The stress case prints `WEBHOOK_STRESS` and fails on any count mismatch. Automated tests run without merchant credentials or external payment requests. From `frontend/` run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. For real provider acceptance, use the [Test Mode payment and webhook walkthrough](LOCAL_DEVELOPMENT.md#make-a-razorpay-test-mode-payment).
 
 ## Environment and scope
 
@@ -77,7 +77,7 @@ This report preserves the original milestone evidence. See [final verification](
 
 The earlier review environment intentionally disabled Razorpay. The unavailable message for reservation 26 did not establish a failed charge. The isolated replacement loads only the four backend Test Mode settings from the approved payment configuration. The public availability endpoint returned true. A setting check cannot authenticate a key against the provider.
 
-Only an enabled configuration with a test-prefixed alphanumeric key ID and both secrets permits provider operations. Use the [manual checkout procedure](../README.md#make-a-razorpay-test-mode-payment) separately for a rental, a catalog service and an accepted quotation. Where available use the [test UPI identities](https://razorpay.com/docs/payments/payments/test-upi-details/) success@razorpay or failure@razorpay. Otherwise use [test cards](https://razorpay.com/docs/payments/payments/test-card-details/) or mock netbanking. Never use actual payment credentials. Inspect the resulting server status after dismissal or failure and retry only within an active hold.
+Only an enabled configuration with a test-prefixed alphanumeric key ID and both secrets permits provider operations. Use the [manual checkout procedure](LOCAL_DEVELOPMENT.md#make-a-razorpay-test-mode-payment) separately for a rental, a catalog service and an accepted quotation. Where available use the [test UPI identities](https://razorpay.com/docs/payments/payments/test-upi-details/) success@razorpay or failure@razorpay. Otherwise use [test cards](https://razorpay.com/docs/payments/payments/test-card-details/) or mock netbanking. Never use actual payment credentials. Inspect the resulting server status after dismissal or failure and retry only within an active hold.
 
 [Apache PDFBox](https://pdfbox.apache.org/download.html) renders a marked test document with a stable DH-T identifier derived from the applied payment. It is not a tax invoice. Use the customer’s booking or payment history to download it. Eligible paid cancellation creates a full simulated REQUESTED case. Admin records a reason and either REJECTED or APPROVED. Only a later REFUNDED confirmation affects net revenue. Keep manual reconciliation for exceptional provider evidence. Never process the same case through both paths.
 

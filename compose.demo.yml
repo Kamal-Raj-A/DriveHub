@@ -1,0 +1,87 @@
+name: drivehub-demo
+x-helper: &helper
+  build:
+    context: ./infra/demo
+    additional_contexts:
+      application: service:backend
+  volumes: [keys:/keys:ro]
+services:
+  init:
+    <<: *helper
+    network_mode: none
+    volumes: [keys:/keys]
+    command: ["init"]
+  mysql:
+    build: {context: ./infra, target: database}
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      MYSQL_DATABASE: drivehub_demo
+      MYSQL_USER: visitor
+      MYSQL_PASSWORD_FILE: /keys/database
+      MYSQL_ROOT_PASSWORD_FILE: /keys/root
+    volumes: [keys:/keys:ro, database:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /keys/database) mysql -h 127.0.0.1 -u visitor drivehub_demo -Nse 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 50
+  redis:
+    build: {context: ./infra, target: cache}
+    depends_on:
+      init: {condition: service_completed_successfully}
+    user: redis
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass $$(cat /keys/cache)"]
+    volumes: [keys:/keys:ro, cache:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /keys/cache) redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      retries: 20
+  mailpit:
+    build: {context: ./infra, dockerfile: Mailpit.Dockerfile}
+    ports: ["127.0.0.1:18025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      retries: 20
+  backend:
+    build: ./backend
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      mailpit: {condition: service_healthy}
+    volumes: [keys:/keys:ro]
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        export MYSQL_PASSWORD=$$(cat /keys/database)
+        export REDIS_PASSWORD=$$(cat /keys/cache)
+        export JWT_SIGNING_SECRET=$$(cat /keys/jwt)
+        exec java -XX:MaxRAMPercentage=70 -jar app.jar
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      JDBC_URL: "jdbc:mysql://mysql:3306/drivehub_demo?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&sslMode=REQUIRED"
+      MYSQL_USER: visitor
+      REDIS_HOST: redis
+      MAIL_MODE: MAILPIT
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      FRONTEND_URL: http://127.0.0.1:18080
+      SUPPORT_EMAIL: support@example.invalid
+      RAZORPAY_ENABLED: "false"
+  seed:
+    <<: *helper
+    depends_on:
+      backend: {condition: service_healthy}
+    command: ["seed"]
+  web:
+    build: ./frontend
+    depends_on:
+      seed: {condition: service_completed_successfully}
+      backend: {condition: service_healthy}
+    ports: ["127.0.0.1:18080:8080"]
+volumes:
+  keys:
+  database:
+  cache:

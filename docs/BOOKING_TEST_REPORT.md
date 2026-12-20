@@ -54,7 +54,7 @@ Use JDK 21 and a running Docker engine. From `backend/` in PowerShell:
 
 On Linux or macOS use `./mvnw`. The focused stress command prints the `RENTAL_STRESS` counters and fails on any mismatch. The tests create isolated containers and generate disposable credentials. The trigger privilege setting applies only to the booking test container.
 
-From `frontend/`, run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. The [README](../README.md) gives a two-customer demonstration using the normal application routes.
+From `frontend/`, run `npm ci`, `npm run lint`, `npm run typecheck` and `npm run build`. The [local development guide](LOCAL_DEVELOPMENT.md#try-a-rental-reservation) gives a two-customer demonstration using the normal application routes.
 
 ## Limits
 

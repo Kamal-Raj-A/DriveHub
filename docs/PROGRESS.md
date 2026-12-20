@@ -219,4 +219,11 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] [Local regression and release checks](PHASE10A3_TEST_REPORT.md) passed 73 backend tests and frontend checks. Rebuilt the stale MySQL package layer and rescanned the AMD64 deployment images.
 - [x] Enabled multi-user Gmail delivery on the isolated loopback review backend. Mailpit remains available for isolated tests. The previous Gmail recovery inbox confirmation is separate evidence.
 - [x] Prepared the [Azure cost comparison and portal procedure](AZURE_READINESS.md). No cloud resources created.
-- [ ] Confirm second-address OTP receipt, authorize publication and verify remote CI. Hosting, public ingress and external Test Mode webhook verification remain separate decisions.
+- [x] Owner confirmed second-address Gmail registration OTP receipt and completed verification.
+- [ ] Authorize publication and verify remote CI. Hosting, public ingress and external Test Mode webhook verification remain separate decisions.
+
+
+## Downloadable demo
+
+- [x] Added a dedicated local Compose project, generated secrets, synthetic fixtures, a browser preview and a [clean installation check](DEMO_INSTALLATION.md).
+- [ ] Obtain approval for the replacement commit before publication and remote CI.

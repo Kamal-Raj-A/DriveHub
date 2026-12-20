@@ -24,7 +24,7 @@ The frontend passed `npm ci`, ESLint, TypeScript and the production build. npm a
 - The isolated deployment ran MySQL, Redis, the backend, Nginx and Mailpit with five healthy containers. HTTP checks covered catalog access, proxied health, disabled checkout, blocked Swagger, matching new and duplicate registration responses, denial before verification, single-use Mailpit OTP, successful sign-in and customer denial on admin and vendor routes.
 - Mailpit and test doubles covered account recovery across roles, vendor decisions, service quotations, cancellation and combined booking/payment confirmation. The concurrent Redis test admitted six of 16 Gmail alias attempts and checked the peer, actor and global limits. The daily counter and expiry were checked without sending real messages. See [limits and failure handling](SECURITY.md#outbound-mail-limits).
 - The separate local review stack retained its original data. Only its backend received the multi-user SMTP override. All five services reported healthy. Registration and both direct and proxied health endpoints responded with HTTP 200. SMTP authentication and required STARTTLS were configured. Razorpay remained in Test Mode. No automated email was sent through Gmail.
-- The owner previously confirmed Gmail inbox receipt during password recovery. Second-address OTP receipt and external delivery of business messages still need controlled manual confirmation. SMTP acceptance alone cannot establish inbox delivery. Use [the review procedure](AUTHENTICATION_RECOVERY.md#private-gmail-setup).
+- The owner previously confirmed Gmail inbox receipt during password recovery. The owner subsequently confirmed registration OTP delivery and successful verification on a second Gmail account. The review backend recorded two verification-message acceptances. These aggregate events contain no address attribution. External receipt of business messages remains unverified. SMTP acceptance alone cannot establish inbox delivery. Use [the review procedure](AUTHENTICATION_RECOVERY.md#private-gmail-setup).
 
 ## Security checks
 
@@ -44,4 +44,4 @@ Gitleaks found no frontend bundle matches. Its history scan flagged one generic 
 
 ## Remaining gates
 
-Confirm inbox delivery with a second controlled address, review the local release and authorize publication before remote CI. For hosting, confirm [credit, quota and sizing](AZURE_READINESS.md), enforce client limits at a trusted proxy, test the backup restore and verify external HTTPS delivery in Test Mode. SMTP is best effort. Suppressed or failed messages have no durable retry queue.
+Review the local release and authorize publication before remote CI. For hosting, confirm [credit, quota and sizing](AZURE_READINESS.md), enforce client limits at a trusted proxy, test the backup restore and verify external HTTPS delivery in Test Mode. SMTP is best effort. Suppressed or failed messages have no durable retry queue.
