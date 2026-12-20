@@ -11,6 +11,16 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class MailDeliveryTest {
+    @Test void smtpCannotBypassQuotaDuringRedisOutage(){
+        var transport=mock(JavaMailSender.class);
+        var budget=mock(MailQuota.class);
+        when(budget.permit(anyString(),nullable(String.class),nullable(Long.class)))
+                .thenThrow(new org.springframework.data.redis.RedisConnectionFailureException("fixture"));
+        var delivery=new Delivery(mock(ApplicationEventPublisher.class),mock(JdbcTemplate.class),transport,budget,
+                "from@example.invalid","DriveHub","https://example.invalid","support@example.invalid","");
+        delivery.deliver(new Delivery.Letter("one@example.invalid","Update","Recovery",null,null,""));
+        verifyNoInteractions(transport);
+    }
     private final MailConfiguration config=new MailConfiguration();
 
     private MockEnvironment smtp(){
@@ -42,7 +52,7 @@ class MailDeliveryTest {
 
     @Test void emptySenderPlaceholderUsesLocalAddressInMailpit() throws Exception {
         var sender=mock(JavaMailSender.class);
-        var delivery=new Delivery(mock(ApplicationEventPublisher.class),mock(JdbcTemplate.class),sender,
+        var delivery=new Delivery(mock(ApplicationEventPublisher.class),mock(JdbcTemplate.class),sender,new MailQuota(null,new MockEnvironment()),
                 "","DriveHub","http://127.0.0.1:5173","support@example.invalid","");
         delivery.deliver(new Delivery.Letter("demo@example.invalid","Account update","Test",null,null,""));
         var prepared=org.mockito.ArgumentCaptor.forClass(MimeMessagePreparator.class);
@@ -67,7 +77,7 @@ class MailDeliveryTest {
         doThrow(new MailSendException("connection refused"))
                 .doThrow(new MailAuthenticationException("authentication failed")).doNothing()
                 .when(transport).send(any(MimeMessagePreparator.class));
-        var service=new Delivery(mock(ApplicationEventPublisher.class),mock(JdbcTemplate.class),transport,
+        var service=new Delivery(mock(ApplicationEventPublisher.class),mock(JdbcTemplate.class),transport,new MailQuota(null,new MockEnvironment()),
                 "from@example.invalid","DriveHub","https://example.invalid","support@example.invalid","one@example.invalid");
         service.deliver(new Delivery.Letter("other@example.invalid","Update","Ignored",null,null,""));
         verifyNoInteractions(transport);

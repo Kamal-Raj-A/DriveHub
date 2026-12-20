@@ -40,10 +40,9 @@ public class IdentityService {
     }
 
     @Transactional
-    public Profile register(Registration input, ApplicationInput vendor) {
+    public void register(Registration input, ApplicationInput vendor) {
         Account account = create(input, Role.CUSTOMER);
         if (vendor != null) apply(account.id, vendor);
-        return mapper.profile(principal(account));
     }
 
     private Account create(Registration input, Role role) {
@@ -56,10 +55,13 @@ public class IdentityService {
         user.verification="PENDING";
         user.status = "ACTIVE";
         user.createdAt = user.updatedAt = Instant.now();
-        try { accounts.saveAndFlush(user); recovery.issue(user.email,true); return user; }
+        try { accounts.saveAndFlush(user); }
         catch (DataIntegrityViolationException ex) {
+            if (!(ex.getMostSpecificCause() instanceof java.sql.SQLException sql) || sql.getErrorCode()!=1062) throw ex;
             throw new IdentityFailure(CONFLICT,"EMAIL_UNAVAILABLE","This email is unavailable for registration.");
         }
+        recovery.issue(user.email,true);
+        return user;
     }
 
     @Transactional

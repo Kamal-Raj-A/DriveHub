@@ -7,7 +7,7 @@ The default MAIL_MODE is MAILPIT. Start `docker compose up -d --wait mysql redis
 ### Private Gmail setup
 
 1. Use an account you control. Turn on [Google 2-Step Verification](https://support.google.com/accounts/answer/185833?hl=en). Create an [App Password](https://myaccount.google.com/apppasswords) for DriveHub if permitted by your account policy. Never use the normal Google password.
-2. Store settings in a private backend environment file outside tracked files. For a host-run backend the ignored root .env is already imported. For Compose pass a restricted backend environment file to the approved deployment command. The isolated desktop review uses its own ignored override. Keep mail values out of Vite, screenshots, terminal history and shared logs.
+2. Store settings in a private backend environment file outside tracked files. For a host-run backend the ignored root .env is already imported. For Compose pass a restricted backend environment file to the approved deployment command. The isolated desktop review uses its own ignored override. The approved multi-user override clears the recipient restriction only in the running review backend. The private file retains the original single-inbox setting for rollback. Keep mail values out of Vite, screenshots, terminal history and shared logs.
 3. Use the following [Gmail submission settings](https://developers.google.com/workspace/gmail/imap/imap-smtp). Enter the full Gmail address as MAIL_USERNAME and MAIL_FROM. Enter the App Password without display spaces in MAIL_PASSWORD. Set MAIL_ALLOWED_RECIPIENT to one inbox you control for private testing. An empty allowlist setting permits ordinary transactional mail to all recipients, so review this explicitly before hosting.
 
 ```dotenv
@@ -41,6 +41,8 @@ Provider failures leave account, booking, payment and inbox state intact. Saniti
 2. New accounts are PENDING until verification. An ordinary login needs no second code. Verification leaves the vendor decision and existing roles untouched. Admin privileges still require authorized initialization.
 3. V7 classifies pre-existing accounts as LEGACY. They retain their previous access so operators and customers can sign in. They have no proof-of-verification timestamp. Review legacy addresses before any public use and use a fresh cloud database.
 4. The change-email link on the verification screen changes the lookup address only. Account email edits have no public API. Any future address replacement must lock the user, check uniqueness, clear challenges and verified_at, increment security_version, set PENDING and issue a fresh address-bound code before granting access.
+
+A valid new or duplicate signup receives the same acknowledgement. If you already have an account, sign in or request recovery. A pending account can request another code. Registration retries never replace a password. See [delivery limits](SECURITY.md#outbound-mail-limits).
 
 One challenge per account and purpose is valid. The six-digit SecureRandom value is bound to user ID, normalized address and purpose using HMAC-SHA256 with a domain prefix. Each resend after 60 seconds replaces it. Five failed attempts exhaust the code. Default lifetime is ten minutes. Failed attempts commit even when the HTTP request is rejected. MySQL row locks serialize competing attempts. A successful verification clears outstanding challenges.
 

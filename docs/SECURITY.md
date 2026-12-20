@@ -11,6 +11,8 @@
 
 ## Current dependency assessment
 
+See the [Phase 10A.3 verification report](PHASE10A3_TEST_REPORT.md) for the latest AMD64 package scans and dependency checks. Earlier snapshots below document the base image selection and ARM64 limitations.
+
 ### Runtime selection · 18 December 2026
 
 Use the digest-pinned [Temurin images](../backend/Dockerfile) for the two deployment targets. AMD64 uses Alpine 3.24 with vendor updates. ARM64 keeps Ubuntu 22.04 with vendor updates. The unchanged Jammy JDK builder contributes only the application JAR. Both targets run as 10001 and check the fixed loopback Actuator URL for UP. Rebuild with fresh package indexes and rescan each target before staging. Digest pins identify the bases, while subsequent package upgrades can change the output.
@@ -78,3 +80,20 @@ Only explicitly configured Test Mode keys can be used. Checkout availability rep
 ## Transactional email
 
 Use [private SMTP configuration](AUTHENTICATION_RECOVERY.md#private-gmail-setup). Restrict access to backend environment files and the Docker daemon. Do not collect message bodies, mail debug traces, SMTP credentials or recovery URLs. Test with a single allowed mailbox. Revoke exposed credentials and check sender quotas before public use.
+
+## Outbound mail limits
+
+For external SMTP, one Redis script uses server time and expiring sorted sets. It charges all applicable rolling quotas together before a send attempt. Rejected reservations consume no additional budget. Failed SMTP attempts count. Access or script failure prevents sending and leaves committed application state intact. Keep Redis persistence enabled and monitor availability and memory. Lost quota data resets the counters.
+
+| Scope | Maximum attempts |
+|---|---|
+| Servlet peer, if present | 10 per minute |
+| Authenticated actor, if present | 20 per hour across recipients |
+| Recipient | 6 per 10 minutes and 15 per 24 hours |
+| Application | 30 per hour and 100 per 24 hours |
+
+These are demo safeguards, independent of the provider quota. Normalized addresses and IPs are hashed for keys. The recipient quota groups Gmail dot variants, plus aliases and googlemail.com. Address normalization for user identity is unchanged. Only application-generated events reach the sender. Synthetic reserved domains are excluded from SMTP. Workshop and vehicle text supplied by users remains in-app. There is no general-purpose send endpoint or replay of previously suppressed mail.
+
+Anonymous signup has a 15/minute peer limit and a separate four/minute normalized address limit. Resend and password recovery each have four/minute address limits and share the security route peer limit. A trusted gateway must also apply real client IP limits before public exposure. The local Nginx proxy shares one backend peer quota across browsers. Never trust arbitrary forwarding headers. The fixed registration response removes the explicit address-existence signal. Timing differences and distributed abuse still require monitoring.
+
+If a code does not arrive, wait for the cooldown and request another after service or budget recovery. The after-commit transport has no durable retry queue. Keep SMTP event details and Redis credentials private. Check [Azure rollout gates](AZURE_READINESS.md) before enabling any hosted sender.

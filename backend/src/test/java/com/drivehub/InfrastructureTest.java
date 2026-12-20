@@ -107,6 +107,44 @@ class InfrastructureTest {
     }
     @Autowired JdbcTemplate sql;
 
+    @Test void registrationLimitFollowsAccountAcrossPeers() throws Exception {
+        for(int i=0;i<5;i++){
+            String address="192.0.2."+(100+i);
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/register")
+                    .with(req->{req.setRemoteAddr(address);return req;}).contentType("application/json")
+                    .content(json.writeValueAsBytes(java.util.Map.of("displayName","Example","email","signup-limit@example.invalid",
+                            "password",password)))).andExpect(status().is(i<4 ? 202 : 429));
+        }
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM users WHERE email_normalized=?",
+                Long.class,"signup-limit@example.invalid")).isOne();
+    }
+
+    @Test void sharedMailBudgetIsAtomicAcrossRecipientsActorsAndPeers() throws Exception {
+        // Only exercise the quota script on disposable Redis. No transport is involved.
+        var quota=new com.drivehub.notification.MailQuota(catalogRedis,
+                new org.springframework.mock.env.MockEnvironment().withProperty("MAIL_MODE","SMTP"));
+        assertThat(quota.permit("fixture@example.invalid",null,null)).isFalse();
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(8)){
+            var jobs=new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
+            for(int i=0;i<16;i++){
+                String email=i%2==0 ? "q.uota+"+i+"@gmail.com" : "quota@googlemail.com";
+                jobs.add(pool.submit(()->quota.permit(email,"192.0.2.1",1L)));
+            }
+            int n=0;
+            for(var result:jobs)if(result.get())n++;
+            assertThat(n).isEqualTo(6);
+        }
+        for(int i=6;i<30;i++){
+            String address="account"+i+"@drivehub.dev";
+            if(i==10)assertThat(quota.permit(address,"192.0.2.1",2L)).isFalse();
+            if(i==20)assertThat(quota.permit(address,"192.0.2.42",1L)).isFalse();
+            assertThat(quota.permit(address,"192.0.2."+(1+i/10),1L+i/20)).isTrue();
+        }
+        assertThat(quota.permit("extra@drivehub.dev","192.0.2.99",9L)).isFalse();
+        assertThat(catalogRedis.opsForZSet().size("drivehub:{mail}:day")).isEqualTo(30);
+        assertThat(catalogRedis.getExpire("drivehub:{mail}:day")).isBetween(86000L,86400L);
+    }
+
     @Test
     void servesHealthAndDocumentationButDeniesUnconfiguredRoutes() throws Exception {
         mvc.perform(get("/api/v1/health"))
@@ -181,10 +219,11 @@ class InfrastructureTest {
     void registrationAndLiveRoleChecks() throws Exception {
         var input = java.util.Map.of("email","Vendor@example.invalid","displayName","Owner","password",password,
                 "businessName","Workshop","city","Pune");
-        var response = postJson("/auth/register/vendor",input).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.vendorApplicationStatus").value("PENDING"))
-                .andExpect(jsonPath("$.roles[0]").value("CUSTOMER")).andReturn().getResponse();
-        long id = json.readTree(response.getContentAsString()).get("id").asLong();
+        postJson("/auth/register/vendor",input).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").doesNotExist()).andExpect(jsonPath("$.roles").doesNotExist());
+        long id = accountId("vendor@example.invalid");
+        assertThat(sql.queryForObject("SELECT approval_status FROM vendors WHERE owner_user_id=?",String.class,id)).isEqualTo("PENDING");
+        assertThat(sql.queryForList("SELECT role FROM user_roles WHERE user_id=?",String.class,id)).containsExactly("CUSTOMER");
         String hash = sql.queryForObject("SELECT password_hash FROM users WHERE id=?",String.class,id);
         assertThat(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().matches(password,hash)).isTrue();
         String token = login("vendor@example.invalid");
@@ -207,9 +246,9 @@ class InfrastructureTest {
     @Test
     void registrationAllowlistAndLoginFailures() throws Exception {
         var input = new java.util.HashMap<>(java.util.Map.of("email","Customer@example.invalid","displayName","Customer","password",password));
-        postJson("/auth/register",input).andExpect(status().isCreated());
+        String first=postJson("/auth/register",input).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
         input.put("email","customer@example.invalid");
-        postJson("/auth/register",input).andExpect(status().isConflict());
+        postJson("/auth/register",input).andExpect(status().isAccepted()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(first));
         input.put("email","attempt@example.invalid");
         input.put("role","ADMIN");
         postJson("/auth/register",input).andExpect(status().isBadRequest());
@@ -236,16 +275,17 @@ class InfrastructureTest {
             var first = executor.submit(register);
             var second = executor.submit(register);
             start.countDown();
-            assertThat(java.util.List.of(first.get(),second.get())).containsExactlyInAnyOrder(201,409);
+            assertThat(java.util.List.of(first.get(),second.get())).containsExactly(202,202);
+            assertThat(sql.queryForObject("SELECT COUNT(*) FROM users WHERE email_normalized=?",Long.class,"race@example.invalid")).isOne();
         }
         assertThat(output.getAll()).doesNotContain("race@example.invalid");
     }
 
     @Test
     void rejectsInvalidBearerCredentials() throws Exception {
-        var res = postJson("/auth/register",java.util.Map.of("email","jwt@example.invalid","displayName","JWT","password",password))
-                .andExpect(status().isCreated()).andReturn().getResponse();
-        var id = json.readTree(res.getContentAsString()).get("id").asText();
+        postJson("/auth/register",java.util.Map.of("email","jwt@example.invalid","displayName","JWT","password",password))
+                .andExpect(status().isAccepted());
+        var id = Long.toString(accountId("jwt@example.invalid"));
         var token = login("jwt@example.invalid");
         int signature = token.lastIndexOf('.') + 1;
         String tampered = token.substring(0,signature) + (token.charAt(signature)=='A' ? "B" : "A") + token.substring(signature+1);
@@ -282,7 +322,7 @@ class InfrastructureTest {
 
     private String vendor(String email, boolean approved) throws Exception {
         postJson("/auth/register/vendor",java.util.Map.of("email",email,"displayName","Fleet owner",
-                "password",password,"businessName","Fleet","city","Pune")).andExpect(status().isCreated());
+                "password",password,"businessName","Fleet","city","Pune")).andExpect(status().isAccepted());
         if(approved) {
             long id=accountId(email);
             sql.update("UPDATE vendors SET approval_status='APPROVED' WHERE owner_user_id=?",id);
@@ -311,7 +351,7 @@ class InfrastructureTest {
         String other=vendor("catalog-other@example.invalid",true);
         String pending=vendor("catalog-pending@example.invalid",false);
         postJson("/auth/register",java.util.Map.of("email","catalog-operator@example.invalid","password",password,
-                "displayName","Catalog operator")).andExpect(status().isCreated());
+                "displayName","Catalog operator")).andExpect(status().isAccepted());
         long adminId=accountId("catalog-operator@example.invalid");
         sql.update("INSERT INTO user_roles VALUES (?, 'ADMIN')",adminId);
         String admin=login("catalog-operator@example.invalid");
@@ -473,7 +513,7 @@ class InfrastructureTest {
     }
 
     private String signup(String email)throws Exception{
-        postJson("/auth/register",java.util.Map.of("email",email,"displayName","Security","password",password)).andExpect(status().isCreated());
+        postJson("/auth/register",java.util.Map.of("email",email,"displayName","Security","password",password)).andExpect(status().isAccepted());
         return delivered(email,"Verify your email address").split(" is ")[1].substring(0,6);
     }
     private int verifyCode(String email,String code)throws Exception{

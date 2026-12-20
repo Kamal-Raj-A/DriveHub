@@ -136,3 +136,7 @@ Identity checks the persisted security version and email eligibility on authenti
 The booking module owns [versioned quotations](CUSTOM_SERVICE_REQUESTS.md). It loads a page and its options in bulk. Acceptance locks the scoped request before entering the existing workshop and slot reservation path. Payment and expiry operate on the resulting ordinary service booking. Requests derive the linked status without another payment state machine.
 
 Payment renders a receipt from an applied capture on demand. Paid cancellation releases inventory in the booking transaction and creates a review case. Administrator decisions serialize on that case. Approval has no financial effect. Only confirmed completion reduces reported net test revenue. The simulated workflow never calls a refund gateway.
+
+## Phase 10A.3 mail delivery
+
+Registration returns a uniform acknowledgement. MySQL still enforces a unique normalized email. Each mail event captures the authenticated actor and servlet peer where present. After commit the sender checks the optional recipient restriction, then reserves [shared Redis quotas](SECURITY.md#outbound-mail-limits) atomically before connecting to SMTP. A failed delivery leaves the business transaction and in-app notice intact. Mailpit and test doubles stay isolated from this external delivery path.

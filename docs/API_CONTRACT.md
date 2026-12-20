@@ -14,7 +14,7 @@ DTO request bodies have a 256 KiB limit. Signed webhooks have a separate 64 KiB 
 
 | Method and path | Access | Request and success response |
 | --- | --- | --- |
-| `POST /auth/register` | Public | `{displayName,email,password}` → `201 UserView` with CUSTOMER role. |
+| `POST /auth/register` | Public | `{displayName,email,password}` → `202 {message}` for a valid submission, including an existing address. A new account starts with CUSTOMER access pending verification. |
 | `POST /auth/login` | Public | `{email,password}` → `200 {accessToken,expiresAt,user}`. Invalid credentials return a generic authentication error. |
 | `GET /me` | Signed in | `200 UserView` with current roles and vendor application status. Logout clears the in-memory token in the client. |
 | `POST /me/vendor-application` | Customer | `{businessName,city}` → `201 VendorApplication` (PENDING). One application per owner. |
@@ -29,7 +29,7 @@ DTO request bodies have a 256 KiB limit. Signed webhooks have a separate 64 KiB 
 
 ### Implemented identity operations
 
-Public registration accepts only the documented DTO fields. Unknown fields such as `role` or `roles` return 400. The public vendor form uses `POST /auth/register/vendor` with `displayName,email,password,businessName,city`. The account and PENDING application commit together. Existing customers can use `POST /me/vendor-application`. `UserView` contains `id,displayName,email,roles,vendorApplicationStatus`. Registration returns 201. A duplicate normalized email returns 409. Login failures for unknown, disabled and incorrect credentials share a generic 401 response.
+Public registration accepts only the documented DTO fields. Unknown fields such as `role` or `roles` return 400. The public vendor form uses `POST /auth/register/vendor` with `displayName,email,password,businessName,city`. The account and PENDING application commit together. Existing customers can use `POST /me/vendor-application`. `UserView` contains `id,displayName,email,roles,vendorApplicationStatus`. Both signup paths return the same 202 acknowledgement for new and duplicate addresses. Neither returns account data. A duplicate does not change the account, application or password. Pending users can request a fresh code. Four well-formed registration submissions per normalized address per minute are allowed across both paths. Login failures for unknown, disabled and incorrect credentials share a generic 401 response.
 
 Approved vendors can read their own application through `GET /vendor/profile`. Administrators can read up to 100 pending applications in ID order through `GET /admin/vendor-applications` and use `PUT /admin/vendors/{id}/decision` to approve or reject. The queue returns pending applications only. The admin dashboard provides platform totals. Decision rows retain the admin ID, timestamp and reason. An identical repeated decision is idempotent.
 
@@ -182,7 +182,7 @@ The development profile exposes generated OpenAPI at `/v3/api-docs` and Swagger 
 
 ## Account security, workshops and aftercare
 
-All paths below use /api/v1. Registration now requires email verification before sign-in. Correct credentials for a PENDING account return 403 VERIFY_EMAIL. No token is issued by registration, verification or recovery. A 201 or 204 acknowledges the local change. Mail is asynchronous, so these responses do not establish SMTP acceptance. The recovery response is uniform regardless of eligibility or transport failure.
+All paths below use /api/v1. Registration now requires email verification before sign-in. Correct credentials for a PENDING account return 403 VERIFY_EMAIL. No token is issued by registration, verification or recovery. A 202 or 204 acknowledges the local request. Mail is asynchronous, so these responses do not establish SMTP acceptance. The recovery response is uniform regardless of eligibility or transport failure.
 
 | Method and path | Caller and contract |
 |---|---|

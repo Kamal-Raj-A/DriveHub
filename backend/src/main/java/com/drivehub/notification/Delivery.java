@@ -19,9 +19,10 @@ public class Delivery {
     private final ApplicationEventPublisher events;
     private final JdbcTemplate db;
     private final JavaMailSender sender;
+    private final MailQuota quota;
     private final String from, name, origin, support, allowed;
 
-    public Delivery(ApplicationEventPublisher events, JdbcTemplate db, JavaMailSender sender,
+    public Delivery(ApplicationEventPublisher events, JdbcTemplate db, JavaMailSender sender, MailQuota quota,
                     @Value("${MAIL_FROM:noreply@drivehub.invalid}") String from,
                     @Value("${MAIL_FROM_NAME:DriveHub}") String name,
                     @Value("${FRONTEND_URL:http://127.0.0.1:5173}") String origin,
@@ -32,13 +33,15 @@ public class Delivery {
                 || !("https".equals(uri.getScheme()) || ("http".equals(uri.getScheme()) &&
                     java.util.Set.of("127.0.0.1","localhost").contains(uri.getHost()))))
             throw new IllegalArgumentException("Configure an HTTPS frontend origin or loopback URL");
-        this.events=events; this.db=db; this.sender=sender;
+        this.events=events; this.db=db; this.sender=sender; this.quota=quota;
         this.from=from.isBlank() ? "noreply@drivehub.invalid" : from;
         this.name=name; this.origin=origin; this.support=support; this.allowed=allowed.strip();
     }
 
     // Deliberately avoid a generated toString on events containing secrets.
     static final class Letter {
+        final Long actor=MailQuota.actor();
+        final String peer=MailQuota.peer();
         final String email,title,message,code,link,guidance;
         Letter(String email,String title,String message,String code,String link,String guidance) {
             this.email=email; this.title=title; this.message=message;
@@ -56,6 +59,10 @@ public class Delivery {
     }
 
     public void notify(long user,String key,String message,String destination) {
+        notify(user,key,message,destination,message);
+    }
+
+    public void notify(long user,String key,String message,String destination,String mailBody) {
         db.update("INSERT INTO notifications(recipient_user_id,event_key,message,destination,created_at) VALUES(?,?,?,?,UTC_TIMESTAMP(6))",
                 user,key,message,destination);
         String email=db.queryForObject("SELECT email_normalized FROM users WHERE id=?",String.class,user);
@@ -65,7 +72,7 @@ public class Delivery {
             case "security" -> message.split(" · ",2)[0];
             default -> "Account update";
         };
-        events.publishEvent(new Letter(email,title,message,null,origin+destination,"Sign in to review this update."));
+        events.publishEvent(new Letter(email,title,mailBody,null,origin+destination,"Sign in to review this update."));
     }
 
     public void security(long user,String event) {
@@ -94,6 +101,10 @@ public class Delivery {
     public void deliver(Letter letter) {
         if (!allowed.isEmpty() && !allowed.equalsIgnoreCase(letter.email)) return;
         try {
+            if(!quota.permit(letter.email,letter.peer,letter.actor)){
+                LOG.warn("Outbound mail suppressed by recipient policy or quota");
+                return;
+            }
             sender.send(MailTemplates.prepare(letter,from,name,support));
             LOG.info("SMTP accepted [{}]",letter.title);
         } catch (MailAuthenticationException failure) {

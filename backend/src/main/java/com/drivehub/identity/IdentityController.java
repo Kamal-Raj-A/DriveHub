@@ -23,13 +23,28 @@ class IdentityController {
     IdentityController(IdentityService service, IdentityMapper mapper, RequestLimits limits) {
         this.limits = limits; this.service = service; this.mapper = mapper; }
 
-    @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED)
-    Profile register(@RequestBody @Valid Registration input) { return service.register(input, null); }
+    @PostMapping("/auth/register") @ResponseStatus(HttpStatus.ACCEPTED)
+    RegistrationResult register(@RequestBody @Valid Registration input,HttpServletResponse response) {
+        return submit(input,null,response);
+    }
 
-    @PostMapping("/auth/register/vendor") @ResponseStatus(HttpStatus.CREATED)
-    Profile vendor(@RequestBody @Valid VendorRegistration input) {
-        return service.register(new Registration(input.displayName(),input.email(),input.password()),
-                new ApplicationInput(input.businessName(),input.city()));
+    @PostMapping("/auth/register/vendor") @ResponseStatus(HttpStatus.ACCEPTED)
+    RegistrationResult vendor(@RequestBody @Valid VendorRegistration input,HttpServletResponse response) {
+        return submit(new Registration(input.displayName(),input.email(),input.password()),
+                new ApplicationInput(input.businessName(),input.city()),response);
+    }
+
+    record RegistrationResult(String message) {}
+
+    private RegistrationResult submit(Registration input,ApplicationInput application,HttpServletResponse response) {
+        limits.checkAccount("register",input.email(),response,4);
+        try {
+            service.register(input,application);
+        } catch (IdentityFailure failure) {
+            // Handle duplicates outside the failed transaction, including simultaneous signups.
+            if (!"EMAIL_UNAVAILABLE".equals(failure.code)) throw failure;
+        }
+        return new RegistrationResult("If eligible, check your inbox for a verification code.");
     }
 
     @PostMapping("/auth/login")

@@ -118,7 +118,8 @@ class ServiceRequests {
             throw conflict();
         }
         audit(ref,user.id(),"Submitted");
-        delivery.notify(owner.getFirst(),"request:"+ref,"New workshop request for "+vehicle,"/vendor/requests?ref="+ref);
+        delivery.notify(owner.getFirst(),"request:"+ref,"New workshop request for "+vehicle,"/vendor/requests?ref="+ref,
+                "A customer has submitted a workshop request.");
     }
     private record Locked(long customer,long vendor,String state,int revision,String booking){}
     private Locked locked(String ref,CurrentUser actor,boolean vendor){
@@ -147,7 +148,8 @@ class ServiceRequests {
             WHERE ref=? AND (expires IS NULL OR expires>UTC_TIMESTAMP(6)) AND ?>UTC_TIMESTAMP(6)
             """,o.service,o.minutes,o.labour,o.parts,expiry,ref,expiry)!=1)throw conflict();
         audit(ref,actor.id(),o.toString());
-        delivery.notify(q.customer,"quote:"+ref+":"+o.version,"Quote ready · INR "+java.math.BigDecimal.valueOf(total,2)+" · "+shop.getFirst(),"/me/requests?ref="+ref);
+        String summary="Quote ready · INR "+java.math.BigDecimal.valueOf(total,2);
+        delivery.notify(q.customer,"quote:"+ref+":"+o.version,summary+" · "+shop.getFirst(),"/me/requests?ref="+ref,summary);
     }
     @PostMapping("/{area:me|vendor}/requests/{id}/decision")
     Accepted decide(@PathVariable String area,@PathVariable UUID id,@Valid @RequestBody Decision d,@AuthenticationPrincipal CurrentUser actor){

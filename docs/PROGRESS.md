@@ -211,4 +211,12 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Five isolated services healthy. Chrome verified registration, masked recipient, disabled resend during cooldown, backspace, arrow keys, invalid and pasted codes, verification, reset and sign-in. Checked 1366, 390 and 360 pixel layouts. Four messages were accepted by the local catcher during this browser flow.
 - [x] [Restricted Gmail review](PHASE10A2_TEST_REPORT.md#restricted-gmail-delivery) confirmed actual inbox receipt during password recovery. Gmail accepted one reset-link message and one reset confirmation. The backend retained the single-recipient restriction.
 - [x] Targeted verification passed 57/57 tests, including vendor decision replay in Mailpit and recipient and amount checks for custom quotations and service confirmations with a mock sender.
-- [ ] Verify registration OTP and business notifications separately with approved inboxes before general delivery. No Azure rollout or publication of these changes.
+- [ ] Verify actual registration OTP and business notification receipt with controlled inboxes before hosted delivery.
+
+## Phase 10A.3 · Local release preparation
+
+- [x] Preserved the restricted Gmail review at 10d8e79. Added generic registration responses and [shared SMTP limits](SECURITY.md#outbound-mail-limits). No UI or database changes in this step.
+- [x] [Local regression and release checks](PHASE10A3_TEST_REPORT.md) passed 73 backend tests and frontend checks. Rebuilt the stale MySQL package layer and rescanned the AMD64 deployment images.
+- [x] Enabled multi-user Gmail delivery on the isolated loopback review backend. Mailpit remains available for isolated tests. The previous Gmail recovery inbox confirmation is separate evidence.
+- [x] Prepared the [Azure cost comparison and portal procedure](AZURE_READINESS.md). No cloud resources created.
+- [ ] Confirm second-address OTP receipt, authorize publication and verify remote CI. Hosting, public ingress and external Test Mode webhook verification remain separate decisions.

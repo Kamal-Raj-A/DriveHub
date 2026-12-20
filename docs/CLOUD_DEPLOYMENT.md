@@ -2,6 +2,8 @@
 
 This is a plan for a future approved host. Azure for Students is the preferred candidate. Deployment remains unapproved. Use [compose.deploy.yml](../compose.deploy.yml) on a single private VM. The same configuration works with local persistent disks across providers. Keep the development Compose project separate. See [Phase 10A evidence](PHASE10A_REPORT.md).
 
+See the [Phase 10A.3 Azure decision and portal procedure](AZURE_READINESS.md) for current cost comparisons and the limited-hours plan. Earlier estimates remain below for comparison.
+
 ## Provider and capacity checks
 
 [Student Pack](https://education.github.com/pack) benefits have been obtained. The owner reports an activated Azure for Students subscription with USD 100 credit and USD 10 monthly alerts. No resources have been provisioned. Verify the actual subscription, quota, remaining credit, expiry and spending limit before any deployment. Keep the local demo if verification fails or activation requires a paid plan. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire.
@@ -94,7 +96,7 @@ dc() {
 uname -m
 docker compose version
 dc config --quiet
-dc build --pull
+dc build --pull --no-cache
 dc up -d --no-build --wait --wait-timeout 420
 dc ps
 curl -fsS http://127.0.0.1:8090/api/v1/health
@@ -145,7 +147,7 @@ For an approved public site, point DNS A and only working AAAA records at the ho
 
 For separately approved Test Mode delivery, keep the site block above and use the dedicated HTTPS hostname in the [restricted webhook procedure](DEPLOYMENT.md). Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET privately in the VM file, set RAZORPAY_ENABLED=true and recreate the API with dc up -d --no-build --wait backend. Follow the linked instructions for the POST-only route, payment.captured and payment.failed events, callback isolation, proof of one applied capture and teardown. Return to disabled mode afterwards.
 
-Keep webhooks disabled until separate [provider acceptance](DEPLOYMENT.md). Require edge limits per real client, a body size policy, request timeouts and log redaction. Do not trust client-supplied forwarding headers. Current anonymous application limits group proxied requests by peer. Keep the React app and /api/v1 on the same origin. Do not permit credentialed wildcard CORS. Never expose management, database or cache ports. Before opening any route, verify external denials, renewal, backup recovery and the native ARM smoke tests. Use only a fresh Test Mode merchant configuration if later approved.
+Keep webhooks disabled until separate [provider acceptance](DEPLOYMENT.md). Require edge limits per real client, a body size policy, request timeouts and log redaction. Do not trust client-supplied forwarding headers. Current anonymous application limits group proxied requests by peer. Keep the React app and /api/v1 on the same origin. Do not permit credentialed wildcard CORS. Never expose management, database or cache ports. Before opening any route, verify external denials, renewal, backup recovery and native ARM smoke tests if selecting ARM. Use only a fresh Test Mode merchant configuration if later approved.
 
 ## Routine operations
 
@@ -180,7 +182,7 @@ for service in backend web mysql redis; do
 done
 git switch --detach "$next"
 dc config --quiet
-dc build --pull
+dc build --pull --no-cache
 dc up -d --no-build --wait --wait-timeout 420
 dc ps
 curl -fsS http://127.0.0.1:8090/api/v1/health
@@ -237,7 +239,7 @@ Verify V1–V9, user and payment counts, inventory ownership, claims and open ca
 
 ## Email and test checkout
 
-Mailpit is for closed development. Never publish it. A hosted account flow needs an approved mail channel before signup. The four-container deployment has no SMTP server. Its loopback defaults cannot deliver mail. Keep the [local Gmail test](PHASE10A2_TEST_REPORT.md#restricted-gmail-delivery) restricted to the owner's inbox.
+Mailpit is for closed development. Never publish it. A hosted account flow needs an approved mail channel before signup. The four-container deployment has no SMTP server. Its loopback defaults cannot deliver mail. The [single-inbox pilot](PHASE10A2_TEST_REPORT.md#restricted-gmail-delivery) preceded the locally approved multi-user review. Cloud approval is separate.
 
 For a future approved host set FRONTEND_URL to the exact HTTPS browser origin without a trailing slash. Choose MAIL_MODE=SMTP and supply the [authenticated submission settings](AUTHENTICATION_RECOVERY.md#private-gmail-setup) and SUPPORT_EMAIL privately to Compose. Validate with one permitted inbox before considering general delivery. Use a verified sender. OTP_MINUTES and RESET_MINUTES default to 10 and 15. Validate delivery, expiry, retries and abuse controls before opening registration. Only public contact values belong in the Vite build environment (VITE_DEVELOPER, VITE_SUPPORT_EMAIL, VITE_SUPPORT_PHONE, VITE_LINKEDIN, VITE_GITHUB).
 
@@ -250,5 +252,5 @@ Keep a separate set of Test Mode secrets on the host. Validate GET /api/v1/check
 1. Use a dedicated deployment sender and a fresh database. Keep the local Gmail override out of Azure. Confirm provider eligibility, cost, quota, sender verification and domain authentication before enabling mail. Use [authenticated SMTP submission on port 587](https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-network/troubleshoot-outbound-smtp-connectivity) with mandatory STARTTLS. No inbound SMTP port is required.
 2. Keep SMTP secrets in a restricted backend configuration or inject them at deployment from [Azure Key Vault](https://learn.microsoft.com/en-us/azure/key-vault/general/basic-concepts). Use the approved HTTPS browser origin for `FRONTEND_URL`. Keep registration and recovery rate limits, configure trusted per-client limits at ingress and monitor aggregate failures and quota use. Keep mail debugging off.
 3. Start with one controlled `MAIL_ALLOWED_RECIPIENT`. With ingress private, verify OTP, recovery, vendor decisions, quotes, bookings and Test Mode confirmations. Change the permitted test inbox between roles as needed. Check actual receipt separately from SMTP acceptance. Never use imported demo, legacy or unverified addresses as a distribution list.
-4. **Only after approval**, explicitly set `MAIL_ALLOWED_RECIPIENT=` in the Azure backend environment. The application treats a missing or blank value as unrestricted. Check for unintended overrides, run `dc config --quiet`, then `dc up -d --no-deps --force-recreate --wait backend` using the deployment helper defined above. Confirm health and test with controlled accounts before opening ingress. Leave the local restriction unchanged.
+4. **Only after approval**, explicitly set `MAIL_ALLOWED_RECIPIENT=` in the Azure backend environment. The application treats a missing or blank value as unrestricted. Check for unintended overrides, run `dc config --quiet`, then `dc up -d --no-deps --force-recreate --wait backend` using the deployment helper defined above. Confirm health and test with controlled accounts before opening ingress. Keep the local review configuration independent.
 5. Each event still resolves its intended recipient. No bulk mailing or role change occurs. Registration must reach pending addresses so they can verify. Keep administrator provisioning private. On unexpected delivery or abuse, restrict ingress, restore the approved single recipient and recreate the backend. Review bounce and failure rates. SMTP delivery remains best effort with no durable retry queue.
