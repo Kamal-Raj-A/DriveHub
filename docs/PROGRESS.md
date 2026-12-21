@@ -1,6 +1,16 @@
 # Development progress
 
-The earlier [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests and all frontend checks on the published Spring Boot 4.2 release. See the [Project Implementation Roadmap](IMPLEMENTATION_ROADMAP.md) for the ten milestones and the [requirements](SRS.md) for acceptance criteria. The dated records below describe the environment and results at each milestone.
+## Phase 10B · Hosted demonstration · 21 December 2026
+
+- [x] Published the [downloadable release](https://github.com/Kamal-Raj-A/DriveHub/commit/416c33c6154aa148add3bb5cd461f39daf206d1c) and verified the public clone. [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/50587893811) passed 73 backend tests and all frontend checks.
+- [x] Deployed the [Azure demo](AZURE_DEMO.md) with HTTPS. The owner verified multi-user email, approvals and a confirmed Razorpay Test Mode rental. The [verification record](PHASE10B_DEPLOYMENT_REPORT.md) separates those workflows from public endpoint checks.
+- [x] Documented the availability incident and recovery after the owner restarted the VM. The cause remains unknown.
+- [x] Passed [35 read-only checks after recovery](PHASE10B_DEPLOYMENT_REPORT.md#post-recovery-public-verification), including five rounds of public pages and APIs, HTTP redirection and four restricted GET routes.
+- [ ] Monitor public availability and VM resource pressure. Verify provider-originated webhook delivery and replay independently, exercise hosted appointment checkout and rehearse managed database restoration in isolation.
+
+## Earlier milestones
+
+The earlier [main CI run](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests and all frontend checks on the published Spring Boot 4.2 release. See the [Project Implementation Roadmap](IMPLEMENTATION_ROADMAP.md) for the ten milestones and the [requirements](SRS.md) for acceptance criteria. The dated records below describe the environment and results at each milestone.
 
 ## Phase 1 environment verification
 
@@ -146,7 +156,7 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Repeat dependency security audit and review ESLint support.
 - [x] Review Flyway 11.7.2 compatibility warning for MySQL 8.4.
 - [x] Verify local role flows, desktop, tablet and mobile layouts, and basic keyboard navigation. See the final report for scope.
-- [ ] Complete independent accessibility and exhaustive interaction checks before public deployment.
+- [ ] Complete independent accessibility and exhaustive interaction checks for the hosted demo.
 - [x] Resolved the three Spring advisory matches locally in Phase 10A with Boot 4.2.0 and Framework 7.1.0.
 - [x] Published the approved Phase 9 source to [GitHub](https://github.com/Kamal-Raj-A/DriveHub) at bb1ee37 after replacing personal email attribution.
 - [x] Verified [Phase 9 CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49131631946) with 46 passing tests and a successful frontend job.
@@ -164,16 +174,16 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] [Migration and verification report](PHASE10A_REPORT.md). Java 21, Boot 4.2.0, 48 passing tests, successful frontend checks, OSV 3 → 0 and npm 0.
 - [x] Verified V6 upgrade from the Phase 9 image, fresh AMD64 loopback stack and one-time operator grant. Both temporary stacks stopped, volumes retained.
 - [x] Built all four ARM64 images. Trivy found no high or critical OS matches across the eight final platform images.
-- [x] [Private deployment and recovery plan](CLOUD_DEPLOYMENT.md). No public ingress or cloud provisioning.
+- [x] [Private deployment and recovery plan](CLOUD_DEPLOYMENT.md). No public ingress or cloud provisioning during this milestone.
 - [ ] Obtain approval before provisioning. Verify the complete stack on native ARM, rehearse restore, review edge security and test provider delivery separately.
 
 #### Deployment preparation · 15 December 2026
 
 - [x] Published Phase 10A and fast-forwarded main to [bd253cc](https://github.com/Kamal-Raj-A/DriveHub/commit/bd253ccad5281408c09d133a6a9be8fe61d7a797). [Main CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/49493680981) passed 48 backend tests with no skips, errors or failures. Frontend installation, lint, typecheck and build passed.
-- [x] Updated the [provider-independent VM guide](CLOUD_DEPLOYMENT.md). GitHub Actions runs CI only. No public application deployment has started.
+- [x] Updated the [provider-independent VM guide](CLOUD_DEPLOYMENT.md). This planning milestone covered CI and private deployment preparation.
 - [x] GitHub Student Developer Pack approval was reported on 14 December 2026.
-- [x] Student Pack benefits obtained. [Azure for Students](CLOUD_DEPLOYMENT.md#azure-for-students-estimate--18-december-2026) is preferred.
-- [x] Owner confirmed Azure for Students activation, USD 100 credits and USD 10 monthly alerts. Check current quotas and spending protection before deployment. No paid plan has been selected.
+- [x] Student Pack benefits obtained. [Azure for Students](CLOUD_DEPLOYMENT.md#azure-for-students-estimate--18-december-2026) was selected for the hosted demo.
+- [x] Owner confirmed Azure for Students activation, USD 100 credits and USD 10 monthly alerts. Check quotas and spending protection before changing resources.
 
 #### Local release review · 15 December 2026
 
@@ -182,7 +192,7 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Passed ESLint, TypeScript and the production build. Chrome with intercepted API fixtures checked post-registration login recovery, the upcoming filter, stale quote removal, checkout errors and dashboard widths of 375 and 1280 pixels.
 - [x] Matched the API guide against 68 controller method and path combinations. Validated both Compose configurations without changing services. The six migrations and deployment definitions are unchanged.
 - [x] OSV returned no matches for 133 runtime coordinates. Full and production npm audits reported zero findings. Trivy found no high or critical OS matches on the eight cached Phase 10A AMD64 and ARM64 images.
-- [x] Baseline published after CI. An approved-host rehearsal remains pending.
+- [x] Baseline published after CI. Hosted results are recorded under Phase 10B.
 
 #### Runtime verification · 18 December 2026
 
@@ -200,7 +210,7 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] E–F · 7e1b51a added V8–V9, workshop quotation acceptance, test PDF receipts and simulated refunds.
 - [x] G · 61/61 backend tests including the three contention experiments. Clean frontend installation, lint, TypeScript, build and dependency checks passed. V6 demo data upgraded in an isolated copy.
 - [x] H · Corrected form submit buttons, digit entry, mobile wrapping and sign-in confirmation. Verified all three roles with Chrome, Mailpit capture, test receipt download, cancellation and simulated completion. Five isolated services healthy. See the [verification record](PHASE10A2_TEST_REPORT.md).
-- [ ] Owner review, manual Test Mode checkout, publication approval and branch CI. Refresh release image scans before hosting. General email delivery, HTTPS webhook proof and Phase 10B require separate approval.
+- [x] Owner review, Test Mode rental checkout, publication and branch CI completed in subsequent milestones.
 
 ## Transactional email · local review
 
@@ -211,7 +221,8 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Five isolated services healthy. Chrome verified registration, masked recipient, disabled resend during cooldown, backspace, arrow keys, invalid and pasted codes, verification, reset and sign-in. Checked 1366, 390 and 360 pixel layouts. Four messages were accepted by the local catcher during this browser flow.
 - [x] [Restricted Gmail review](PHASE10A2_TEST_REPORT.md#restricted-gmail-delivery) confirmed actual inbox receipt during password recovery. Gmail accepted one reset-link message and one reset confirmation. The backend retained the single-recipient restriction.
 - [x] Targeted verification passed 57/57 tests, including vendor decision replay in Mailpit and recipient and amount checks for custom quotations and service confirmations with a mock sender.
-- [ ] Verify actual registration OTP and business notification receipt with controlled inboxes before hosted delivery.
+- [x] Registration OTP receipt confirmed with a second controlled inbox.
+- [ ] Verify delivery of individual business messages in controlled hosted inboxes.
 
 ## Phase 10A.3 · Local release preparation
 
@@ -220,10 +231,10 @@ Phase 7 checkpoint `1167b0b`. The owner reported a successful regular V4–V5 up
 - [x] Enabled multi-user Gmail delivery on the isolated loopback review backend. Mailpit remains available for isolated tests. The previous Gmail recovery inbox confirmation is separate evidence.
 - [x] Prepared the [Azure cost comparison and portal procedure](AZURE_READINESS.md). No cloud resources created.
 - [x] Owner confirmed second-address Gmail registration OTP receipt and completed verification.
-- [ ] Authorize publication and verify remote CI. Hosting, public ingress and external Test Mode webhook verification remain separate decisions.
+- [x] Publication and remote CI completed with the downloadable demo release.
 
 
 ## Downloadable demo
 
 - [x] Added a dedicated local Compose project, generated secrets, synthetic fixtures, a browser preview and a [clean installation check](DEMO_INSTALLATION.md).
-- [ ] Obtain approval for the replacement commit before publication and remote CI.
+- [x] Approved commit published after [feature CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/50587482821). Public installation passed with a new database and isolated volumes.

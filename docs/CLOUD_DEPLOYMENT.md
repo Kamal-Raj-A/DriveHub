@@ -1,12 +1,12 @@
 # DriveHub on a Linux VM
 
-This is a plan for a future approved host. Azure for Students is the preferred candidate. Deployment remains unapproved. Use [compose.deploy.yml](../compose.deploy.yml) on a single private VM. The same configuration works with local persistent disks across providers. Keep the development Compose project separate. See [Phase 10A evidence](PHASE10A_REPORT.md).
+For the running deployment, see [DriveHub on Azure](AZURE_DEMO.md) and [verified results](PHASE10B_DEPLOYMENT_REPORT.md). The hosted system uses managed MySQL.
 
-See the [Phase 10A.3 Azure decision and portal procedure](AZURE_READINESS.md) for current cost comparisons and the limited-hours plan. Earlier estimates remain below for comparison.
+This guide covers a separate, self-contained VM running [compose.deploy.yml](../compose.deploy.yml) with a local database volume. Its sizing, credentials, bootstrap and restore commands are specific to that topology. See [Phase 10A evidence](PHASE10A_REPORT.md) and the [historical Azure estimates](AZURE_READINESS.md).
 
 ## Provider and capacity checks
 
-[Student Pack](https://education.github.com/pack) benefits have been obtained. The owner reports an activated Azure for Students subscription with USD 100 credit and USD 10 monthly alerts. No resources have been provisioned. Verify the actual subscription, quota, remaining credit, expiry and spending limit before any deployment. Keep the local demo if verification fails or activation requires a paid plan. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire.
+[Student Pack](https://education.github.com/pack) benefits have been obtained. The owner reports an activated Azure for Students subscription with USD 100 credit and USD 10 monthly alerts. Verify quota, remaining credit, expiry and spending protection before provisioning another environment. Keep the local demo if verification fails or activation requires a paid plan. A budget alert alone cannot enforce a spending cap. Plan an export and shutdown before credits expire.
 
 | Light demo estimate | vCPU | RAM | Persistent SSD |
 | --- | ---: | ---: | ---: |
@@ -131,9 +131,9 @@ SELECT user_id FROM user_roles WHERE role='ADMIN';
 
 3. Commit only on exactly one inserted row and exactly one matching administrator. Otherwise run `ROLLBACK;` and investigate. After `COMMIT;` or rollback run `SELECT RELEASE_LOCK('drivehub.first-admin');` and disconnect. Record operator, time and outcome privately. Sign in again to verify the role. Do not repeat for additional admins. Create separate demo customer and vendor accounts through normal registration and approval.
 
-## HTTPS proposal, disabled in this phase
+## Private rehearsal HTTPS example
 
-After security clearance and separate authorization, place a maintained host proxy such as [Caddy](https://caddyserver.com/docs/automatic-https) in front of the loopback listener. Use a controlled domain, accurate DNS, renewable trusted TLS and only approved HTTP challenge/redirect and HTTPS ports. A private demo can instead keep the SSH forward and avoid public DNS. Sample site block for later review only.
+After security clearance and separate authorization, place a maintained host proxy such as [Caddy](https://caddyserver.com/docs/automatic-https) in front of the loopback listener. Use a controlled domain, accurate DNS, renewable trusted TLS and only approved HTTP challenge/redirect and HTTPS ports. A private demo can instead keep the SSH forward and avoid public DNS. The following example blocks webhook traffic on the UI host. It is specific to a rehearsal with separate webhook ingress.
 
 ```caddyfile
 demo.example.org {
@@ -143,7 +143,7 @@ demo.example.org {
 }
 ```
 
-For an approved public site, point DNS A and only working AAAA records at the host. Substitute the real hostname, validate the Caddyfile, allow only the required 80/443 traffic, check HTTP redirection and verify the certificate and renewal. Keep 8090 private. Do not enable this example during preparation.
+For an approved public site, point DNS A and only working AAAA records at the host. Substitute the real hostname, validate the Caddyfile, allow only the required 80/443 traffic, check HTTP redirection and verify the certificate and renewal. Keep 8090 private.
 
 For separately approved Test Mode delivery, keep the site block above and use the dedicated HTTPS hostname in the [restricted webhook procedure](DEPLOYMENT.md). Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET privately in the VM file, set RAZORPAY_ENABLED=true and recreate the API with dc up -d --no-build --wait backend. Follow the linked instructions for the POST-only route, payment.captured and payment.failed events, callback isolation, proof of one applied capture and teardown. Return to disabled mode afterwards.
 
@@ -241,7 +241,7 @@ Verify V1–V9, user and payment counts, inventory ownership, claims and open ca
 
 Mailpit is for closed development. Never publish it. A hosted account flow needs an approved mail channel before signup. The four-container deployment has no SMTP server. Its loopback defaults cannot deliver mail. The [single-inbox pilot](PHASE10A2_TEST_REPORT.md#restricted-gmail-delivery) preceded the locally approved multi-user review. Cloud approval is separate.
 
-For a future approved host set FRONTEND_URL to the exact HTTPS browser origin without a trailing slash. Choose MAIL_MODE=SMTP and supply the [authenticated submission settings](AUTHENTICATION_RECOVERY.md#private-gmail-setup) and SUPPORT_EMAIL privately to Compose. Validate with one permitted inbox before considering general delivery. Use a verified sender. OTP_MINUTES and RESET_MINUTES default to 10 and 15. Validate delivery, expiry, retries and abuse controls before opening registration. Only public contact values belong in the Vite build environment (VITE_DEVELOPER, VITE_SUPPORT_EMAIL, VITE_SUPPORT_PHONE, VITE_LINKEDIN, VITE_GITHUB).
+For a new host, set FRONTEND_URL to the exact HTTPS browser origin without a trailing slash. Choose MAIL_MODE=SMTP and supply the [authenticated submission settings](AUTHENTICATION_RECOVERY.md#private-gmail-setup) and SUPPORT_EMAIL privately to Compose. Validate with one permitted inbox before considering general delivery. Use a verified sender. OTP_MINUTES and RESET_MINUTES default to 10 and 15. Validate delivery, expiry, retries and abuse controls before opening registration. Only public contact values belong in the Vite build environment (VITE_DEVELOPER, VITE_SUPPORT_EMAIL, VITE_SUPPORT_PHONE, VITE_LINKEDIN, VITE_GITHUB).
 
 First check whether the institution offers approved application SMTP submission within quota at no cost. Otherwise assess [Azure Communication Services SMTP](https://learn.microsoft.com/en-us/azure/communication-services/quickstarts/email/send-email-smtp/smtp-authentication), including domain and sender setup, least-privilege Entra credentials, TLS, quotas and current charges. Verify student subscription eligibility and costs before enabling anything. Student Pack membership alone guarantees no delivery allowance.
 

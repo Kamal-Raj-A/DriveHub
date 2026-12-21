@@ -57,7 +57,7 @@ This verifies the Gmail transport and inbox delivery during recovery. The owner 
 
 | Workflow | Trigger and recipient | Evidence |
 |---|---|---|
-| Registration and resend | New customer, vendor applicant or authorized new administrator receives a six-digit code. Resend is available while verification is pending. | Mailpit and browser checks. Gmail OTP delivery still unverified. |
+| Registration and resend | New customer, vendor applicant or authorized new administrator receives a six-digit code. Resend is available while verification is pending. | Mailpit and browser checks. Gmail OTP receipt was confirmed [later](PHASE10B_DEPLOYMENT_REPORT.md). |
 | Forgot password | An eligible account receives a single-use reset link with a 15-minute default expiry. There is no numeric reset OTP. | Gmail acceptance and role-based recovery tests. |
 | Reset confirmation | After a committed password reset, the account receives a security notice. | Gmail acceptance and Mailpit tests. |
 | Booking confirmation | The customer receives confirmation for a rental or service appointment after verified capture. | Payment integration tests use a mock mail sender. |

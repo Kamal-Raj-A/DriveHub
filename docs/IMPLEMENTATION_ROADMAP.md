@@ -17,7 +17,7 @@ DriveHub’s milestones follow the dependencies between identity, inventory and 
 
 ## Deployment readiness
 
-Phase 10A is published. The [cloud deployment guide](CLOUD_DEPLOYMENT.md) covers private setup, administrator initialization, updates and rollback. Hosting selection, a native target-host rehearsal, backup restoration and external webhook delivery remain open. Track these separately from implemented features in the [progress record](PROGRESS.md).
+Phase 10A is published. The [cloud deployment guide](CLOUD_DEPLOYMENT.md) covers private setup, administrator initialization, updates and rollback. The [Azure demo](AZURE_DEMO.md) now runs on a Linux VM with managed MySQL. Backup restoration and independent verification of external webhook delivery remain open. Track these separately from implemented features in the [progress record](PROGRESS.md).
 
 ## Engineering risks and controls
 
@@ -33,4 +33,8 @@ For a demonstration, compare competing requests with the winning inventory rows.
 
 ### Phase 10A.2 · Customer experience
 
-Extend account security and support, connect custom quotations to existing service inventory, and provide Test Mode receipts and simulated refund tracking. [Local regression and review](PHASE10A2_TEST_REPORT.md) precede publication approval, remote CI and a separate Phase 10B deployment decision.
+Extend account security and support, connect custom quotations to existing service inventory, and provide Test Mode receipts and simulated refund tracking. See [local regression and review](PHASE10A2_TEST_REPORT.md).
+
+### Phase 10B · Hosted demonstration
+
+[Release CI](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/50587893811) passed 73 backend tests and frontend checks. The [deployment report](PHASE10B_DEPLOYMENT_REPORT.md) records HTTPS access, verified customer email, vendor and listing approval, and a confirmed rental through Razorpay Test Mode.

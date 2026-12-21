@@ -42,6 +42,6 @@ The eight matches represented six CVEs. CVE-2026-146838 affected three glibc pac
 
 Gitleaks found no frontend bundle matches. Its history scan flagged one generic key in the original example environment file at a0264d7, line 17. Inspection confirmed an empty assignment. The rule remains enabled. Local credentials, private overrides and verification artifacts remain outside Git. Scans cannot guarantee absence of sensitive material.
 
-## Remaining gates
+## Follow-up
 
-Review the local release and authorize publication before remote CI. For hosting, confirm [credit, quota and sizing](AZURE_READINESS.md), enforce client limits at a trusted proxy, test the backup restore and verify external HTTPS delivery in Test Mode. SMTP is best effort. Suppressed or failed messages have no durable retry queue.
+The [subsequent deployment report](PHASE10B_DEPLOYMENT_REPORT.md) records publication, remote CI and hosted checkout. Backup restoration and external webhook verification remain open. SMTP is best effort. Suppressed or failed messages have no durable retry queue.

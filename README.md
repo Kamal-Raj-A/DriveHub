@@ -1,20 +1,41 @@
-# DriveHub
+# DriveHub – Car Rental and Service Booking Platform
 
-**Car rentals and workshop appointments in one multi-vendor marketplace.**
+DriveHub is a multi-vendor marketplace for car rentals, workshop appointments and repair quotes. A React frontend and a Spring Boot modular monolith coordinate inventory, payments and approvals across independent businesses.
+
+[![Live Demo on Azure](https://img.shields.io/badge/Live_Demo-Open_DriveHub-1262cc?style=for-the-badge)](https://drivehub-kamalraj.indiasouthcentral.cloudapp.azure.com) **[Explore Cars](https://drivehub-kamalraj.indiasouthcentral.cloudapp.azure.com/cars)**
+
+[Hosted demo](#hosted-demo) · [Run locally](#docker-quick-start) · [Preview](#application-preview) · [Architecture](#architecture) · [Test results](#verification) · [Documentation](#documentation)
 
 [![GitHub Actions](https://github.com/Kamal-Raj-A/DriveHub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Kamal-Raj-A/DriveHub/actions/workflows/ci.yml)
-![Java 21](https://img.shields.io/badge/Java-21-1e3a8a)
-![Spring Boot 4.2.0](https://img.shields.io/badge/Spring_Boot-4.2.0-166534)
-![React 19.2.4](https://img.shields.io/badge/React-19.2.4-075985)
-![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-334155)
-
-[Run locally](#docker-quick-start) · [Preview](#application-preview) · [Architecture](#architecture) · [Test results](#verification) · [Documentation](#documentation)
+[![Azure deployment](https://img.shields.io/badge/Azure-Hosted-1262cc)](docs/AZURE_DEMO.md)
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose-1262cc)](#docker-quick-start)
+[![Razorpay Test Mode](https://img.shields.io/badge/Razorpay-Test_Mode-334155)](#payment-verification)
 
 ![DriveHub search and service marketplace](docs/screenshots/landing.png)
 
 ## Overview
 
 A rental spans several calendar days. A workshop visit occupies one appointment. Both need to stay available while customers browse and become exclusive the moment someone reserves them. DriveHub brings independent fleet owners, workshops and customers together with a shared reservation lifecycle, separate inventory rules and administrator oversight.
+
+## Hosted demo
+
+The demo runs on a single VM. If it is unavailable, [run the local demo](#docker-quick-start). Registration sends a **real verification email**. Razorpay checkout uses **Test Mode** and moves no real money.
+
+1. [Browse cars in Chennai](https://drivehub-kamalraj.indiasouthcentral.cloudapp.azure.com/cars) and compare daily rates.
+2. [Register as a customer](https://drivehub-kamalraj.indiasouthcentral.cloudapp.azure.com/register) with an inbox you control.
+3. Enter the six-digit code on the verification page, then sign in.
+4. Select an available vehicle and dates. The return date is exclusive. Reserve to start a 15-minute hold.
+5. Open **My Bookings → Pay Now** and use Razorpay’s simulated success flow. Never enter real payment details.
+6. Look for **Confirmed** in **My Bookings** and check **Payment history**.
+
+To explore vendor and administrator screens, use the [local demo accounts](#docker-quick-start). They work only in the isolated Docker project. For source changes and Swagger, use [manual development](docs/LOCAL_DEVELOPMENT.md).
+
+## Engineering highlights
+
+- **Exclusive inventory.** MySQL row locks and unique day or slot claims protect reservations. An idempotency key lets a customer retry a request without creating another hold.
+- **Verified payments.** Signed webhooks and provider lookups share the same capture checks. Event deduplication, a unique applied payment and reconciliation cover repeated, late and ambiguous outcomes.
+- **Access controls.** Spring Security checks JWTs, current roles and ownership. Email verification and single-use recovery links protect accounts. Redis caches catalog data and enforces request and delivery limits.
+- **Deployment and testing.** Docker Compose runs the application tier on Azure with private MySQL connectivity. [GitHub Actions](https://github.com/Kamal-Raj-A/DriveHub/actions/runs/50587893811) ran 73 backend tests and the frontend checks. See the [isolated contention results](#verification).
 
 ## Docker Quick Start
 
@@ -84,6 +105,42 @@ Screenshots show different local test sessions. The provider results came from a
 
 ## Architecture
 
+### Azure deployment
+
+```mermaid
+flowchart TB
+    Browser[Browser] -->|HTTPS| Public[Azure public endpoint]
+    Provider[Razorpay Test Mode] -.->|Signed webhook POST| Public
+    subgraph VNet[Azure Virtual Network]
+        subgraph App[Application subnet]
+            subgraph VM[Ubuntu 24.04 LTS VM]
+                Caddy[Caddy HTTPS reverse proxy]
+                subgraph Compose[Docker Compose]
+                    Web[NGINX serves React]
+                    API[Spring Boot REST API]
+                    Redis[(Redis 7.4)]
+                end
+                Caddy --> Web
+                Web -->|/api/v1| API
+                API -->|Isolated network| Redis
+            end
+        end
+        subgraph Data[Database subnet]
+            DB[(Azure Database for MySQL Flexible Server 8.4)]
+        end
+    end
+    Public --> Caddy
+    API -->|Private DNS and TLS| DB
+    API -->|STARTTLS| Gmail[Gmail SMTP]
+    API -->|Orders and capture lookup| Provider
+```
+
+Caddy terminates HTTPS. NGINX serves the frontend and forwards API requests, including the signed webhook route, to Spring Boot. The dashed arrow shows the configured inbound path. [Deployment evidence](docs/PHASE10B_DEPLOYMENT_REPORT.md) distinguishes a confirmed rental from proof of external webhook delivery.
+
+### Application components
+
+The logical view below shows the self-contained stack and its alternative transports. On Azure, managed MySQL replaces the local database container and Gmail replaces Mailpit.
+
 ```mermaid
 flowchart LR
     Browser[React in browser] --> N
@@ -100,6 +157,13 @@ flowchart LR
 ```
 
 Nginx serves the React build and proxies API calls. Feature modules check roles and resource ownership. MySQL holds inventory and financial state. Redis caches catalog queries and enforces shared quotas. External payment and SMTP operations run outside inventory transactions.
+
+![Java 21](https://img.shields.io/badge/Java-21-334155)
+![Spring Boot 4.2.0](https://img.shields.io/badge/Spring_Boot-4.2.0-334155)
+![React 19.2.4](https://img.shields.io/badge/React-19.2.4-334155)
+![TypeScript 5.9.3](https://img.shields.io/badge/TypeScript-5.9.3-334155)
+![MySQL 8.4](https://img.shields.io/badge/MySQL-8.4-334155)
+![Redis 7.4](https://img.shields.io/badge/Redis-7.4-334155)
 
 | Layer | Implementation |
 |---|---|
@@ -181,13 +245,15 @@ Registration returns a uniform acknowledgement. A new account must verify a six-
 
 ## Verification
 
+**Azure demo · 21 December 2026.** A two-day Maruti Suzuki Swift rental for INR 3,000 reached `CONFIRMED` after Razorpay Test Mode checkout. See the [deployment report](docs/PHASE10B_DEPLOYMENT_REPORT.md) for the verification scope.
+
 | Isolated check | Observed result |
 |---|---|
-| 100 competing rentals | 1 booking, 99 conflicts, no duplicate days |
+| [100 simultaneous rental requests](docs/FINAL_TEST_REPORT.md) | 1 reservation (HTTP 201), 99 conflicts (HTTP 409), 0 unexpected errors and no duplicate days |
 | 50 competing appointments | 1 claim, 49 conflicts |
 | 50 deliveries of a signed webhook | 50 acknowledgements, 1 payment effect and 1 confirmation notice |
 
-These are correctness checks. See [73-test local evidence](docs/PHASE10A3_TEST_REPORT.md), [browser checks](docs/PHASE10A2_TEST_REPORT.md) and [remote CI runs](https://github.com/Kamal-Raj-A/DriveHub/actions/workflows/ci.yml). The badge tracks main. CI builds and tests on pushes and pull requests. Deployment is separate.
+These are isolated correctness checks using disposable infrastructure and simulated payment evidence. They do not measure Azure throughput or latency. See [73-test local evidence](docs/PHASE10A3_TEST_REPORT.md), [browser checks](docs/PHASE10A2_TEST_REPORT.md) and [remote CI runs](https://github.com/Kamal-Raj-A/DriveHub/actions/workflows/ci.yml). The badge tracks main. CI builds and tests on pushes and pull requests. Deployment is separate.
 
 ```sh
 # From backend/ with Docker running
@@ -211,6 +277,7 @@ Testcontainers exercises migrations, upgrades and races against disposable infra
 
 | Path | Contents |
 |---|---|
+| [Azure demo](docs/AZURE_DEMO.md) | Hosting topology, security boundaries, operating guidance and [verification results](docs/PHASE10B_DEPLOYMENT_REPORT.md) |
 | [backend/](backend/) | Feature modules, migrations and tests. Start with [architecture](docs/ARCHITECTURE.md) and [API contract](docs/API_CONTRACT.md). |
 | [frontend/](frontend/) | React routes, features and Nginx configuration |
 | [infra/](infra/) | Database and cache builds, isolated demo helpers |
@@ -221,14 +288,15 @@ The API prefix is `/api/v1`. Browse `/cars` and `/services`, sign in through `/a
 
 ## Troubleshooting and FAQ
 
-- **Startup stalled?** Inspect `ps -a` and backend logs above. Check Linux container mode, Docker memory, registry access and port conflicts on 18080 and 18025. Retry the startup command after correcting the cause.
-- **No email?** Open the demo Mailpit inbox on 18025. Use the newest code and wait for the resend cooldown. Real SMTP is optional in [manual development](docs/AUTHENTICATION_RECOVERY.md).
-- **No new appointments?** Initial slots span the first 30 days after setup. Publish additional slots from the vendor account. Restarting preserves edits.
-- **Why is checkout unavailable?** The demo has no merchant keys or simulated capture endpoint. Use the isolated payment tests or configure a private Test Mode environment.
+- **Hosted site unavailable?** Check [API health](https://drivehub-kamalraj.indiasouthcentral.cloudapp.azure.com/api/v1/health). The academic demo runs on a single VM. The local Docker demo works independently.
+- **Local startup stalled?** Inspect `ps -a` and backend logs above. Check Linux container mode, Docker memory, registry access and port conflicts on 18080 and 18025. Retry the startup command after correcting the cause.
+- **No email?** On Azure, check your inbox and spam folder. Wait for the resend timer before requesting a fresh code. In Docker, open Mailpit on port 18025. Use the newest code. Real SMTP is optional in [manual development](docs/AUTHENTICATION_RECOVERY.md).
+- **No new local appointments?** Initial slots span the first 30 days after setup. Publish additional slots from the vendor account. Restarting preserves edits.
+- **Why is checkout unavailable?** The local Docker demo deliberately disables checkout. For a simulated payment, use the [hosted demo](#hosted-demo) with an active hold or configure your own Test Mode environment.
 
 ## Limitations and contributions
 
-DriveHub is an academic MVP with one service bay per vendor, manual refund review and best-effort email. External webhook delivery, hosted HTTPS, native ARM validation, backup rehearsal and independent accessibility review remain future work. See the [private deployment plan](docs/CLOUD_DEPLOYMENT.md).
+DriveHub is an academic MVP with one service bay per vendor, manual refund review and best-effort email. The single VM has no failover. Capacity under production traffic has not been measured. External webhook delivery, hosted appointment checkout, backup restoration, native ARM operation and independent accessibility remain unverified. See [operational limits](docs/AZURE_DEMO.md#operating-limits-and-recovery).
 
 For a proposed change, describe the use case and reproduction steps, keep migrations additive and include a focused regression test. Never attach secrets, inbox contents or private logs.
 

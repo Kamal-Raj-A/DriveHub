@@ -1,6 +1,8 @@
 # Deployment and recovery
 
-See the [cloud deployment plan](CLOUD_DEPLOYMENT.md) for isolated credentials, first administrator setup, private access and restore instructions. The deployment images now install OS security updates at build time. Use a fresh build and rescan before each release.
+For the live service, see the [Azure deployment guide](AZURE_DEMO.md). This document describes a private rehearsal with a local MySQL container and a separate staging procedure. Do not apply its database or proxy commands to the hosted demo.
+
+See the [self-contained VM guide](CLOUD_DEPLOYMENT.md) for isolated credentials, first administrator setup, private access and restore instructions. The deployment images now install OS security updates at build time. Use a fresh build and rescan before each release.
 
 ## Local release rehearsal
 
@@ -22,9 +24,9 @@ Invoke-RestMethod http://127.0.0.1:8090/api/v1/health
 
 The Java and Node build stages copy only the required project inputs. Runtime images use a non-root Java process and unprivileged Nginx. MySQL and Redis sit on an internal data network. Nginx serves the static bundle and forwards /api/v1 through Docker DNS. The API can reach Razorpay outbound. Compose checks authenticated data-service health before API startup, then API health before Nginx. Logs rotate at 10 MB with three files per service. Environment secrets remain readable by Docker administrators. For hosting, use managed secrets and restrict daemon access. Pin tested image digests before long-lived deployments.
 
-## Restricted webhook acceptance · pending approval
+## Restricted webhook acceptance
 
-Use an owner-controlled staging hostname with a valid HTTPS certificate, public DNS and an authorized operator. A staging host running the isolated stack can keep the DriveHub UI private over an authenticated SSH port forward. The public reverse proxy should listen on 443 and expose **only** the webhook. No domain has been provided. The exact path is `/api/v1/webhooks/razorpay`. Replace `hooks.example.org` below with an approved real hostname. The example address cannot receive payments.
+Use an owner-controlled staging hostname with a valid HTTPS certificate, public DNS and an authorized operator. A staging host running the isolated stack can keep the DriveHub UI private over an authenticated SSH port forward. The public reverse proxy should listen on 443 and expose **only** the webhook. Use a separate staging hostname for this test. The exact path is `/api/v1/webhooks/razorpay`. Replace `hooks.example.org` below with an approved real hostname. The example address cannot receive payments.
 
 ```nginx
 server {

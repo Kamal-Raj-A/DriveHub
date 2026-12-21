@@ -35,7 +35,7 @@ The first four experiments use MockMvc, independent transactions, MySQL 8.4 and 
 
 - **Rental, owner-reported.** On 13 December the owner verified ₹7,499.64 through Test Mode Netbanking and matched the confirmed booking and captured payment to the provider dashboard. See the [original evidence](PHASE8_TEST_REPORT.md).
 - **Service, executed locally.** An isolated service priced at 1000 paise was reserved through Chrome. The backend returned HTTP 201 READY with the expected Test Mode key prefix and amount. Razorpay hosted Checkout opened, and the simulated Netbanking success flow completed. The server returned HTTP 200 PROCESSED. The customer saw CONFIRMED and an applied payment, the vendor saw CAPTURED and the admin API returned exactly one applied matching payment. See [confirmation](screenshots/confirmed.png) and [payment history](screenshots/payment.png). This check preceded the Maven library overrides. The patched build reran the automated payment suite, not a second provider payment.
-- **External webhook delivery remains unverified.** No hostname, public endpoint or dashboard delivery was configured. Browser verification cannot prove webhook delivery. Use the restricted [acceptance procedure](DEPLOYMENT.md) after authorization.
+- **External webhook delivery remains unverified.** Phase 9 had no configured public endpoint. [Phase 10B](PHASE10B_DEPLOYMENT_REPORT.md) later enabled the endpoint and tested rejection of invalid signatures. Browser verification cannot prove webhook delivery. Use the restricted [acceptance procedure](DEPLOYMENT.md) after authorization.
 
 ## Browser and build
 

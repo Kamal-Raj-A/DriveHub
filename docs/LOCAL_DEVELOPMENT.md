@@ -106,12 +106,12 @@ The [booking test report](BOOKING_TEST_REPORT.md) includes the reproducible cont
 ## Make a Razorpay Test Mode payment
 
 1. Keep the existing root `.env`. The backend reads `RAZORPAY_ENABLED=true`, `RAZORPAY_KEY_ID` (prefix `rzp_test_`), `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` at startup. The latter two values stay on the server. Restart the backend after configuration changes. From the root, `git check-ignore -v .env` should name the ignore rule and `git ls-files -- .env` should produce no entries.
-2. Start MySQL, Redis, Mailpit, the Java API and Vite using **Local development** below. In the Razorpay Test Mode dashboard, use automatic payment capture for this demonstration. Publish a car through the vendor and admin flows above.
+2. Start MySQL, Redis, Mailpit, the Java API and Vite following [the manual startup steps](#run-in-two-terminals). In the Razorpay Test Mode dashboard, use automatic payment capture for this demonstration. Publish a car through the vendor and admin flows above.
 3. Sign in as a customer, reserve a future rental and open **My Bookings → reservation → Pay Now** before the countdown expires. Verify the amount and Test Mode indicator in Razorpay Checkout.
 4. In hosted Checkout select **Netbanking**, choose a listed bank and select **Success** on Razorpay's mock bank page. Return to DriveHub. The backend verifies the signed callback and fetches the payment from Razorpay. **CONFIRMED** appears only when the captured amount, order, currency, inventory and deadline match. If capture is still pending, keep the booking open or return from My Bookings. [Razorpay Standard Checkout and test payment methods](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/)
 5. Open **Payment history** to see the capture applied to the reservation. To exercise refund review, cancel a confirmed future booking before pickup and open **Payments and reviews** as an admin. Use **Simulated refunds** to approve or reject with a reason. Record completion separately. No funds move.
 
-### Configure external delivery when an HTTPS deployment is available
+### Configure external delivery for an isolated HTTPS staging host
 
 1. After separate approval, use [the restricted staging route](DEPLOYMENT.md) for the webhook POST only. Keep the application private. Configure the same Test Mode merchant credentials and dedicated webhook secret there. Local checkout can verify payment via outbound provider calls while incoming delivery is pending.
 2. In the Razorpay dashboard select **Test Mode → Accounts & Settings → Website and app settings → Webhooks → Add New Webhook**. Enter `https://<your-staging-host>/api/v1/webhooks/razorpay`. Enter the same value configured as `RAZORPAY_WEBHOOK_SECRET` in the secret field.

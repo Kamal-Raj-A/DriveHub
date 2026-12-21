@@ -49,7 +49,7 @@ Chrome ran the Vite production bundle against the verified Java package and a di
 | Hosted Standard Checkout | Razorpay opened on its official domain. The tester selected Netbanking, Canara Bank and Success on the simulated bank page. |
 | Server verification | The signed callback and provider payment lookup returned HTTP 200 with `PROCESSED`. The booking became `CONFIRMED`. |
 | Customer, vendor and admin views | Payment history showed an applied capture. The vendor booking reported `CAPTURED`. The admin API returned exactly one applied capture for this order and amount. |
-| External webhook | Pending an approved public HTTPS destination. The 50-delivery result above used locally signed requests. |
+| External webhook | The 50-delivery result used locally signed requests. The [Azure endpoint](PHASE10B_DEPLOYMENT_REPORT.md) was configured later. Provider-originated delivery still requires independent verification. |
 
 The temporary application, containers and volumes were removed after verification. The simulated merchant transaction can be inspected in Razorpay Test Mode. The localhost booking belonged to the disposable database.
 

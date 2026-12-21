@@ -31,6 +31,12 @@ application-local.yaml
 application-local.properties
 secrets/
 *.pem
+*.ppk
+.ssh/
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
 *.key
 *.p12
 *.pfx

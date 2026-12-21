@@ -31,4 +31,4 @@ Clean npm installation, ESLint, TypeScript, production build and npm audit passe
 
 Trivy OS package scans of the AMD64 demo reported zero findings across all severities for the web, backend, MySQL, Redis and both helper images. Mailpit 1.27.8 initially returned 152 package matches. The upstream 1.35.1 image returned 12. The digest-pinned [demo inbox build](../infra/Mailpit.Dockerfile) applied Alpine updates including BusyBox 1.38.0-r13 and ran as UID 10001. Its OS rescan returned zero matches. The scanner warned that Alpine 3.25 was absent from its lifecycle list. These counts exclude Go binary analysis, JVM internals, the host and Testcontainers-only images. Rebuild and rescan before any deployment.
 
-Local evidence does not establish a public clone, remote CI or a deployed system. See the [security notes](SECURITY.md) and [deployment gates](CLOUD_DEPLOYMENT.md).
+The [progress record](PROGRESS.md) covers the subsequent public clone and remote CI. See the [Azure report](PHASE10B_DEPLOYMENT_REPORT.md) for hosted checks. See the [security notes](SECURITY.md) and [deployment gates](CLOUD_DEPLOYMENT.md).
